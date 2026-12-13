@@ -50,8 +50,9 @@ void loop() {
                 static_cast<int>(fraction * (FAN_PWM_MAX - FAN_PWM_MIN_ACTIVE));
   }
 
-  // Trigger a temporary turbo burst for a rapid temperature rise (e.g. door
-  // opened on a hot day), or if the compartment gets very warm.
+  // Trigger the high-airflow, inflatable-costume-style 5 V blower as a brief
+  // exhaust boost for a rapid temperature rise (e.g. door opened on a hot day)
+  // or if the compartment gets very warm. It is full-on/full-off only.
   if (!turboBoostActive && !isnan(previousTemperatureC) &&
       temperatureC >= TURBO_RISE_MIN_C &&
       (temperatureC - previousTemperatureC) >= TURBO_RISE_DELTA_C) {
