@@ -20,9 +20,9 @@ constexpr float FAN_FULL_SPEED_C = 7.0f;
 constexpr uint8_t FAN_PWM_MIN_ACTIVE = 90;
 constexpr uint8_t FAN_PWM_MAX = 255;
 
-// 5 V high-airflow turbo exhaust is mounted inside the rear of the unit.
-// It draws compartment air and sends it through a duct to outside. It is a
-// temporary boost, not a continuous-cycle fan; keep the pickup and duct clear.
+// 5 V high-airflow turbo blower is inside the unit at the back; its exhaust
+// tube exits the back of the unit. The 12 V intake fan sits underneath and
+// draws replacement air from outside. Turbo is a temporary boost; keep duct clear.
 constexpr unsigned long TURBO_BOOST_DURATION_MS = 20000UL;
 constexpr float TURBO_RISE_MIN_C = 4.0f;
 constexpr float TURBO_RISE_DELTA_C = 0.4f;
