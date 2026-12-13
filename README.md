@@ -5,8 +5,8 @@ Arduino firmware for the mini-fridge airflow arrangement. It controls two fans i
 ## Fan and heater arrangement
 - **Main heatsink exhaust fan:** always on, powered independently.
 - **Fridge-top exhaust fan:** always on, powered independently.
-- **Bottom intake fan (12 V):** MOSFET 1, PWM pin D9; normal temperature-based airflow control.
-- **Turbo blower/exhaust fan (5 V):** the high-airflow, inflatable-costume-style fan; MOSFET 2, D10; runs at full speed only for temporary boosts, not continuously during the cooling cycle. Mount it so its airflow is directed out of the unit.
+- **Bottom intake fan (12 V):** MOSFET 1, PWM pin D9; draws replacement air from outside the unit and uses normal temperature-based airflow control.
+- **Ducted turbo exhaust blower (5 V):** mounted at the rear inside the unit; MOSFET 2, D10. It draws air from inside the compartment and sends it through a tube/duct to outside the unit. It runs at full speed only for temporary boosts, not continuously.
 - **12 V heating pad:** not switched or power-regulated by this firmware.
 
 ## Turbo boost behaviour
@@ -16,7 +16,7 @@ Arduino firmware for the mini-fridge airflow arrangement. It controls two fans i
 - When the boost timer expires, turbo switches off automatically; the 12 V bottom fan continues normal temperature control.
 - If the sensor reading is invalid, both controlled fans run at full speed as a fail-safe.
 
-The rapid-rise trigger uses a rise of at least 0.4 °C between successive one-second readings, while above 4 °C. Adjust this threshold if sensor noise causes false triggers. The turbo blower is an air-mover, not a refrigeration device: it must have a clear exhaust path and enough replacement air entering through the bottom intake. If the blower is intended to inflate a costume, check its inlet/outlet orientation and mount it as an exhaust only if its airflow and construction suit that arrangement.
+The rapid-rise trigger uses a rise of at least 0.4 °C between successive one-second readings, while above 4 °C. Adjust this threshold if sensor noise causes false triggers. The turbo blower is an air-mover, not a refrigeration device. Keep its rear pickup and outside exhaust duct clear, and ensure the bottom intake can draw replacement air from outside the unit. This creates a deliberate airflow path through the compartment; it does not create cold air by itself.
 
 ## Hardware assumptions — verify before powering
 - Keyes MAX / Arduino-compatible 5 V board with Uno-style PWM support on D9 and D10.
