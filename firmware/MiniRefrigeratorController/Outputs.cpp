@@ -1,19 +1,12 @@
 #include "Outputs.h"
 
-Outputs::Outputs(uint8_t peltierPin, uint8_t fanPin)
-    : peltierPin_(peltierPin), fanPin_(fanPin) {}
+Outputs::Outputs(uint8_t fanPin) : fanPin_(fanPin) {}
 
 void Outputs::begin() {
-  pinMode(peltierPin_, OUTPUT);
   pinMode(fanPin_, OUTPUT);
-  digitalWrite(peltierPin_, LOW);
-  digitalWrite(fanPin_, LOW);
+  analogWrite(fanPin_, 0);
 }
 
-void Outputs::setPeltier(bool enabled) {
-  digitalWrite(peltierPin_, enabled ? HIGH : LOW);
-}
-
-void Outputs::setFan(bool enabled) {
-  digitalWrite(fanPin_, enabled ? HIGH : LOW);
+void Outputs::setFanSpeed(uint8_t pwm) {
+  analogWrite(fanPin_, pwm);
 }
