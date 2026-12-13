@@ -3,51 +3,45 @@
 #include "Outputs.h"
 
 TemperatureSensor temperatureSensor(TEMP_SENSOR_PIN);
-Outputs outputs(PELTIER_PIN, FAN_PIN);
-
-bool cooling = false;
-unsigned long coolingStoppedAt = 0;
+Outputs outputs(FAN_PIN);
 
 void setup() {
   Serial.begin(115200);
   outputs.begin();
-  outputs.setPeltier(false);
-  outputs.setFan(true);
-  coolingStoppedAt = millis();
-  Serial.println(F("Mini refrigerator controller starting"));
+  outputs.setFanSpeed(FAN_PWM_MAX);
+  Serial.println(F("Mini refrigerator fan controller starting"));
 }
 
 void loop() {
   const float temperatureC = temperatureSensor.readCelsius();
   const bool sensorOK = temperatureSensor.isValid(temperatureC);
-  const unsigned long now = millis();
 
   if (!sensorOK) {
-    cooling = false;
-    outputs.setPeltier(false);
-    outputs.setFan(true); // Fail safe: stop cooling, keep ventilation running.
-    Serial.println(F("ERROR: temperature sensor reading invalid; Peltier disabled"));
+    // Fail safe: run the controlled bottom fan at full speed.
+    outputs.setFanSpeed(FAN_PWM_MAX);
+    Serial.println(F("ERROR: invalid temperature sensor; bottom fan set to full speed"));
     delay(1000);
     return;
   }
 
-  if (!cooling && temperatureC >= COOLING_ON_C) {
-    cooling = true;
-  } else if (cooling && temperatureC <= COOLING_OFF_C) {
-    cooling = false;
-    coolingStoppedAt = now;
+  int fanPwm = 0;
+  if (temperatureC <= FAN_OFF_C) {
+    fanPwm = 0;
+  } else if (temperatureC >= FAN_FULL_SPEED_C) {
+    fanPwm = FAN_PWM_MAX;
+  } else {
+    const float fraction =
+        (temperatureC - FAN_OFF_C) / (FAN_FULL_SPEED_C - FAN_OFF_C);
+    fanPwm = FAN_PWM_MIN_ACTIVE +
+             static_cast<int>(fraction * (FAN_PWM_MAX - FAN_PWM_MIN_ACTIVE));
   }
 
-  outputs.setPeltier(cooling);
-  const bool fanNeeded = cooling || (now - coolingStoppedAt < FAN_POST_RUN_MS);
-  outputs.setFan(fanNeeded);
+  outputs.setFanSpeed(fanPwm);
 
   Serial.print(F("Temperature: "));
   Serial.print(temperatureC, 1);
-  Serial.print(F(" C | Cooling: "));
-  Serial.print(cooling ? F("ON") : F("OFF"));
-  Serial.print(F(" | Fan: "));
-  Serial.println(fanNeeded ? F("ON") : F("OFF"));
+  Serial.print(F(" C | Bottom fan PWM: "));
+  Serial.println(fanPwm);
 
   delay(1000);
 }
