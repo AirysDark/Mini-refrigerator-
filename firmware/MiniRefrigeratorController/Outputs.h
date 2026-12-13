@@ -3,12 +3,10 @@
 
 class Outputs {
  public:
-  Outputs(uint8_t peltierPin, uint8_t fanPin);
+  explicit Outputs(uint8_t fanPin);
   void begin();
-  void setPeltier(bool enabled);
-  void setFan(bool enabled);
+  void setFanSpeed(uint8_t pwm);
 
  private:
-  uint8_t peltierPin_;
   uint8_t fanPin_;
 };
