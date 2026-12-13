@@ -3,7 +3,7 @@
 #include "Outputs.h"
 
 TemperatureSensor temperatureSensor(TEMP_SENSOR_PIN);
-Outputs outputs(BOTTOM_FAN_PIN, TURBO_FAN_PIN);
+Outputs outputs(TURBO_FAN_PIN);
 
 bool turboBoostActive = true;
 unsigned long turboBoostStartedAt = 0;
@@ -17,10 +17,10 @@ void startTurboBoost(unsigned long now) {
 void setup() {
   Serial.begin(115200);
   outputs.begin();
-  outputs.setBottomFanSpeed(FAN_PWM_MAX);
   outputs.setTurboFanSpeed(0);
   turboBoostStartedAt = millis();  // brief turbo burst at startup
   Serial.println(F("Mini refrigerator fan controller starting"));
+  Serial.println(F("Under-unit 12 V intake fan runs continuously at full speed"));
 }
 
 void loop() {
@@ -29,30 +29,17 @@ void loop() {
   const bool sensorOK = temperatureSensor.isValid(temperatureC);
 
   if (!sensorOK) {
-    // Fail safe: run both controlled fans at full speed.
+    // Fail safe: run the turbo blower at full speed. The under-unit fan is
+    // powered independently and continues running regardless of sensor status.
     turboBoostActive = true;
-    outputs.setBottomFanSpeed(FAN_PWM_MAX);
     outputs.setTurboFanSpeed(TURBO_PWM_MAX);
-    Serial.println(F("ERROR: invalid temperature sensor; both controlled fans set to full speed"));
+    Serial.println(F("ERROR: invalid temperature sensor; turbo set to full speed"));
     delay(1000);
     return;
   }
 
-  int bottomPwm = 0;
-  if (temperatureC <= FAN_OFF_C) {
-    bottomPwm = 0;
-  } else if (temperatureC >= FAN_FULL_SPEED_C) {
-    bottomPwm = FAN_PWM_MAX;
-  } else {
-    const float fraction =
-        (temperatureC - FAN_OFF_C) / (FAN_FULL_SPEED_C - FAN_OFF_C);
-    bottomPwm = FAN_PWM_MIN_ACTIVE +
-                static_cast<int>(fraction * (FAN_PWM_MAX - FAN_PWM_MIN_ACTIVE));
-  }
-
   // Trigger the 5 V rear-mounted turbo blower as a brief exhaust boost.
-  // Its exhaust tube exits the back of the unit. The intake fan is underneath
-  // and supplies replacement air from outside. Full-on/full-off only.
+  // Its exhaust tube exits the back. The under-unit intake fan runs continuously.
   if (!turboBoostActive && !isnan(previousTemperatureC) &&
       temperatureC >= TURBO_RISE_MIN_C &&
       (temperatureC - previousTemperatureC) >= TURBO_RISE_DELTA_C) {
@@ -68,14 +55,11 @@ void loop() {
     turboBoostActive = false;
   }
 
-  outputs.setBottomFanSpeed(bottomPwm);
   outputs.setTurboFanSpeed(turboBoostActive ? TURBO_PWM_MAX : 0);
 
   Serial.print(F("Temperature: "));
   Serial.print(temperatureC, 1);
-  Serial.print(F(" C | Bottom intake PWM: "));
-  Serial.print(bottomPwm);
-  Serial.print(F(" | Turbo boost: "));
+  Serial.print(F(" C | Under-unit intake: ALWAYS ON | Turbo boost: "));
   Serial.println(turboBoostActive ? F("ON") : F("OFF"));
 
   previousTemperatureC = temperatureC;
