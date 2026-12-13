@@ -50,9 +50,9 @@ void loop() {
                 static_cast<int>(fraction * (FAN_PWM_MAX - FAN_PWM_MIN_ACTIVE));
   }
 
-  // Trigger the high-airflow, inflatable-costume-style 5 V blower as a brief
-  // exhaust boost for a rapid temperature rise (e.g. door opened on a hot day)
-  // or if the compartment gets very warm. It is full-on/full-off only.
+  // Trigger the 5 V rear-mounted turbo blower as a brief exhaust boost.
+  // It draws compartment air and sends it through a duct to outside the unit;
+  // the bottom fan supplies replacement air from outside. Full-on/full-off only.
   if (!turboBoostActive && !isnan(previousTemperatureC) &&
       temperatureC >= TURBO_RISE_MIN_C &&
       (temperatureC - previousTemperatureC) >= TURBO_RISE_DELTA_C) {
