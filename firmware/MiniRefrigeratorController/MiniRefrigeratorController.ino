@@ -51,8 +51,8 @@ void loop() {
   }
 
   // Trigger the 5 V rear-mounted turbo blower as a brief exhaust boost.
-  // It draws compartment air and sends it through a duct to outside the unit;
-  // the bottom fan supplies replacement air from outside. Full-on/full-off only.
+  // Its exhaust tube exits the back of the unit. The intake fan is underneath
+  // and supplies replacement air from outside. Full-on/full-off only.
   if (!turboBoostActive && !isnan(previousTemperatureC) &&
       temperatureC >= TURBO_RISE_MIN_C &&
       (temperatureC - previousTemperatureC) >= TURBO_RISE_DELTA_C) {
