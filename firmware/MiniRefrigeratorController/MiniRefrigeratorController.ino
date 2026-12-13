@@ -4,23 +4,33 @@
 
 TemperatureSensor temperatureSensor(TEMP_SENSOR_PIN);
 Outputs outputs(BOTTOM_FAN_PIN, TURBO_FAN_PIN);
-bool turboFanOn = false;
+
+bool turboBoostActive = true;
+unsigned long turboBoostStartedAt = 0;
+float previousTemperatureC = NAN;
+
+void startTurboBoost(unsigned long now) {
+  turboBoostActive = true;
+  turboBoostStartedAt = now;
+}
 
 void setup() {
   Serial.begin(115200);
   outputs.begin();
   outputs.setBottomFanSpeed(FAN_PWM_MAX);
   outputs.setTurboFanSpeed(0);
+  turboBoostStartedAt = millis();  // brief turbo burst at startup
   Serial.println(F("Mini refrigerator fan controller starting"));
 }
 
 void loop() {
+  const unsigned long now = millis();
   const float temperatureC = temperatureSensor.readCelsius();
   const bool sensorOK = temperatureSensor.isValid(temperatureC);
 
   if (!sensorOK) {
     // Fail safe: run both controlled fans at full speed.
-    turboFanOn = true;
+    turboBoostActive = true;
     outputs.setBottomFanSpeed(FAN_PWM_MAX);
     outputs.setTurboFanSpeed(TURBO_PWM_MAX);
     Serial.println(F("ERROR: invalid temperature sensor; both controlled fans set to full speed"));
@@ -40,22 +50,33 @@ void loop() {
                 static_cast<int>(fraction * (FAN_PWM_MAX - FAN_PWM_MIN_ACTIVE));
   }
 
-  // Hysteresis: turbo exhaust turns on at 7 C and stays on until 4 C.
-  if (temperatureC >= TURBO_ON_C) {
-    turboFanOn = true;
-  } else if (temperatureC <= TURBO_OFF_C) {
-    turboFanOn = false;
+  // Trigger a temporary turbo burst for a rapid temperature rise (e.g. door
+  // opened on a hot day), or if the compartment gets very warm.
+  if (!isnan(previousTemperatureC) &&
+      temperatureC >= TURBO_RISE_MIN_C &&
+      (temperatureC - previousTemperatureC) >= TURBO_RISE_DELTA_C) {
+    startTurboBoost(now);
+  }
+  if (temperatureC >= TURBO_HOT_TEMP_C) {
+    startTurboBoost(now);
+  }
+
+  // Turbo also gives a short boost when the controller first starts.
+  if (turboBoostActive &&
+      (unsigned long)(now - turboBoostStartedAt) >= TURBO_BOOST_DURATION_MS) {
+    turboBoostActive = false;
   }
 
   outputs.setBottomFanSpeed(bottomPwm);
-  outputs.setTurboFanSpeed(turboFanOn ? TURBO_PWM_MAX : 0);
+  outputs.setTurboFanSpeed(turboBoostActive ? TURBO_PWM_MAX : 0);
 
   Serial.print(F("Temperature: "));
   Serial.print(temperatureC, 1);
   Serial.print(F(" C | Bottom intake PWM: "));
   Serial.print(bottomPwm);
-  Serial.print(F(" | Turbo exhaust: "));
-  Serial.println(turboFanOn ? F("ON") : F("OFF"));
+  Serial.print(F(" | Turbo boost: "));
+  Serial.println(turboBoostActive ? F("ON") : F("OFF"));
 
+  previousTemperatureC = temperatureC;
   delay(1000);
 }
