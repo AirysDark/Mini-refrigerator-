@@ -3,10 +3,12 @@
 
 class Outputs {
  public:
-  explicit Outputs(uint8_t fanPin);
+  Outputs(uint8_t bottomFanPin, uint8_t turboFanPin);
   void begin();
-  void setFanSpeed(uint8_t pwm);
+  void setBottomFanSpeed(uint8_t pwm);
+  void setTurboFanSpeed(uint8_t pwm);
 
  private:
-  uint8_t fanPin_;
+  uint8_t bottomFanPin_;
+  uint8_t turboFanPin_;
 };
