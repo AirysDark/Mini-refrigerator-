@@ -1,0 +1,52 @@
+name: Build Mini Refrigerator Firmware
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "firmware/**"
+      - ".github/workflows/build-firmware.yml"
+  pull_request:
+    paths:
+      - "firmware/**"
+      - ".github/workflows/build-firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile Arduino firmware
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Update Arduino package index
+        run: arduino-cli core update-index
+
+      - name: Install Arduino AVR core
+        run: arduino-cli core install arduino:avr
+
+      - name: Compile firmware for Arduino Uno
+        run: |
+          mkdir -p build
+          arduino-cli compile \
+            --fqbn arduino:avr:uno \
+            --warnings all \
+            --output-dir build \
+            firmware/MiniRefrigeratorController
+
+      - name: Upload compiled firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-refrigerator-firmware-uno
+          path: |
+            build/*.hex
+            build/*.elf
+          if-no-files-found: error
+          retention-days: 30
