@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include <math.h>
 
 // Verify these pins against your exact Keyes MAX board and wiring.
 // D9 and D10 support PWM on an Arduino Uno-compatible AVR board.
@@ -13,13 +14,16 @@ constexpr float SERIES_RESISTOR_OHMS = 10000.0f;
 constexpr float THERMISTOR_NOMINAL_C = 25.0f;
 constexpr float THERMISTOR_BETA = 3950.0f;
 
-// Bottom intake fan: off at/below 4 C, ramp up to full speed by 7 C.
+// Normal 12 V bottom intake fan control.
 constexpr float FAN_OFF_C = 4.0f;
 constexpr float FAN_FULL_SPEED_C = 7.0f;
 constexpr uint8_t FAN_PWM_MIN_ACTIVE = 90;
 constexpr uint8_t FAN_PWM_MAX = 255;
 
-// 5 V turbo exhaust fan: turns on at 7 C and off again at 4 C.
-constexpr float TURBO_ON_C = 7.0f;
-constexpr float TURBO_OFF_C = 4.0f;
+// 5 V turbo exhaust is a temporary boost, not a continuous cycle fan.
+// It runs briefly at startup, on a rapid temperature rise, or when very warm.
+constexpr unsigned long TURBO_BOOST_DURATION_MS = 20000UL;
+constexpr float TURBO_RISE_MIN_C = 4.0f;
+constexpr float TURBO_RISE_DELTA_C = 0.4f;
+constexpr float TURBO_HOT_TEMP_C = 9.0f;
 constexpr uint8_t TURBO_PWM_MAX = 255;
