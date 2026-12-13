@@ -52,12 +52,12 @@ void loop() {
 
   // Trigger a temporary turbo burst for a rapid temperature rise (e.g. door
   // opened on a hot day), or if the compartment gets very warm.
-  if (!isnan(previousTemperatureC) &&
+  if (!turboBoostActive && !isnan(previousTemperatureC) &&
       temperatureC >= TURBO_RISE_MIN_C &&
       (temperatureC - previousTemperatureC) >= TURBO_RISE_DELTA_C) {
     startTurboBoost(now);
   }
-  if (temperatureC >= TURBO_HOT_TEMP_C) {
+  if (!turboBoostActive && temperatureC >= TURBO_HOT_TEMP_C) {
     startTurboBoost(now);
   }
 
