@@ -22,5 +22,7 @@ float TemperatureSensor::readCelsius() {
 }
 
 bool TemperatureSensor::isValid(float temperatureC) const {
-  return isfinite(temperatureC) && temperatureC > -30.0f && temperatureC < 100.0f;
+  return isfinite(temperatureC) &&
+         temperatureC > SENSOR_MIN_VALID_C &&
+         temperatureC < SENSOR_MAX_VALID_C;
 }
