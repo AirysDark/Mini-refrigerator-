@@ -33,10 +33,24 @@ The fans have separate control outputs. Arduino GPIO pins are control signals on
 
 Thresholds and pin assignments are in `firmware/MiniRefrigeratorController/Config.h`.
 
+## Power supply and PCB reference
+
+The intended power arrangement has two rails from the 12 V battery:
+
+- **12 V rail:** direct battery output through suitable fuse protection for the 12 V loads.
+- **5 V rail:** regulated output for the 5 V rear turbo fan. The TL494 is a PWM controller, not a complete regulator by itself; a working switching converter also needs a correctly designed MOSFET drive stage, inductor, rectifier, capacitors, and voltage-feedback network.
+
+The repository's existing image is included below as a **PCB reference photo**, not as a verified schematic:
+
+![Power PCB reference image](Power%20pcb/image_f4579c3b.jpg)
+
+The available parts discussed for a possible converter include a TL494, IRF1405 N-channel MOSFET, IRF9540N P-channel MOSFET, a part marked F9540N, and an HBR3045A Schottky diode. The exact identity/package/pinout of the F9540N-marked part must be confirmed. These parts have not been verified as a complete, compatible converter design, and the image should not be used as a wiring instruction.
+
 ## Electrical compatibility warnings
 
 - **IRF1405:** do not drive its gate directly from a 5 V Arduino GPIO. Use a suitable gate driver or a logic-level N-channel MOSFET whose low RDS(on) is specified at 4.5–5 V gate drive.
-- **Unidentified P-channel MOSFET:** the diagram's high-side arrangement is only valid if the exact part's source/drain pinout, VGS(max), RDS(on) at approximately -4.5 V, and current rating are verified. If it cannot be identified, use a known, correctly rated 5 V high-side switch.
+- **IRF9540N / F9540N:** verify the exact part number, package, pinout, maximum gate-source voltage, on-resistance at the intended gate voltage, and current rating before use. Do not assume the two markings mean identical parts.
+- **HBR3045A:** verify the manufacturer's datasheet, pinout, current rating, reverse-voltage rating, and thermal requirements before using it as a converter rectifier.
 - **BC547:** confirm the actual C/B/E pinout from the manufacturer's datasheet; package lead order must not be guessed.
 - **78M05A:** verify the exact manufacturer's current limit and thermal rating. Its output current and heat dissipation may be inadequate for a fan. Use a regulated 5 V buck converter if startup current or regulator temperature is uncertain.
 - **L7815CV:** a linear regulator cannot make 15 V from a 12 V input. It is not a boost converter.
@@ -45,7 +59,7 @@ Thresholds and pin assignments are in `firmware/MiniRefrigeratorController/Confi
 
 ## Wiring and setup
 
-See [WIRING.md](WIRING.md) for the wiring overview, component checks, regulator guidance, sensor wiring, and staged bring-up tests. The uploaded concept diagram should not be treated as a verified schematic.
+See [WIRING.md](WIRING.md) for the wiring overview, component checks, regulator guidance, sensor wiring, and staged bring-up tests. Any generated concept diagram is illustrative only and must not be treated as a verified schematic.
 
 1. Open `firmware/MiniRefrigeratorController/MiniRefrigeratorController.ino` in Arduino IDE.
 2. Keep the sketch and its .h/.cpp files in the same folder.
