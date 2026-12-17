@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Mini Refrigerator — Firmware Flasher</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b1120;color:#e5e7eb}
+    body{margin:0;padding:24px 14px 48px}.wrap{max-width:720px;margin:auto}
+    .panel{background:#111827;border:1px solid #334155;border-radius:16px;padding:20px;margin:16px 0}
+    h1{font-size:1.65rem;margin:.2rem 0 .6rem}h2{font-size:1.1rem;margin-top:0}
+    p,li{line-height:1.55;color:#cbd5e1}.muted{color:#94a3b8;font-size:.92rem}
+    button{border:0;border-radius:10px;padding:13px 16px;font-weight:700;font-size:1rem;background:#38bdf8;color:#082f49;width:100%;cursor:pointer}
+    button:disabled{opacity:.45;cursor:not-allowed}.warning{border-left:4px solid #f59e0b;padding-left:12px}
+    progress{width:100%;height:16px;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#030712;padding:12px;border-radius:10px;min-height:80px;color:#a7f3d0}
+    a{color:#7dd3fc}.status{font-weight:700}.small{font-size:.85rem}
+  </style>
+</head>
+<body><main class="wrap">
+  <p class="muted">AIRYSDARK · MINI-REFRIGERATOR</p>
+  <h1>Firmware flasher</h1>
+  <p>Flash the current Mini Refrigerator Controller firmware to the Keyestudio MAX KS0500 / KS0501 (ATmega328P, Arduino Uno-compatible) over USB.</p>
+  <section class="panel">
+    <h2>Before connecting</h2>
+    <ul>
+      <li>Use a current desktop <b>Chrome or Microsoft Edge</b> browser.</li>
+      <li>Use a USB-C <b>data</b> cable and connect the board directly to the computer.</li>
+      <li>Disconnect anything that could interfere with serial upload from pins D0/RX and D1/TX.</li>
+      <li>Power the fans and heater separately as designed. USB flashing is not a test of the power circuitry.</li>
+    </ul>
+    <p class="warning"><b>Important:</b> Flashing replaces the program currently on the board. This firmware assumes a 10 kΩ NTC at 25 °C and beta 3950; those sensor values are not yet verified. Check the wiring and MOSFET driver circuits before running the controller.</p>
+  </section>
+  <section class="panel">
+    <h2>Flash controller</h2>
+    <p>Target: <b>Arduino Uno / ATmega328P · STK500v1 · 115200 baud</b></p>
+    <p id="firmware-info" class="muted">Loading firmware file…</p>
+    <button id="flash" disabled>Connect board and flash</button>
+    <progress id="progress" max="100" value="0"></progress>
+    <p id="status" class="status" role="status">Loading flasher…</p>
+    <pre id="log" aria-live="polite">Ready.</pre>
+    <p class="muted small">The firmware file is fetched from this website and written directly to the selected USB serial device. No account is required. USB permission is granted by your browser.</p>
+  </section>
+  <section class="panel">
+    <h2>If it does not connect</h2>
+    <ul>
+      <li>Make sure the browser supports Web Serial (Chrome/Edge desktop; Firefox and Safari generally do not).</li>
+      <li>Try another USB-C cable that supports data.</li>
+      <li>Install the Silicon Labs CP210x USB-to-UART driver if the computer does not show a serial device.</li>
+      <li>Close Arduino IDE, Serial Monitor, and any other program using the port.</li>
+      <li>If flashing fails, unplug/reconnect the board and retry. Do not disconnect power while the flash is in progress.</li>
+    </ul>
+    <p><a href="https://github.com/AirysDark/Mini-refrigerator-">Repository and source code</a> · <a href="https://github.com/AirysDark/Mini-refrigerator-/actions">Build history</a></p>
+  </section>
+</main>
+<script type="module">
+const flashButton = document.querySelector('#flash');
+const statusEl = document.querySelector('#status');
+const logEl = document.querySelector('#log');
+const progressEl = document.querySelector('#progress');
+const firmwareInfo = document.querySelector('#firmware-info');
+function log(message) { logEl.textContent += '\n' + message; logEl.scrollTop = logEl.scrollHeight; }
+function status(message) { statusEl.textContent = message; log(message); }
+let hex = '';
+let flasherModule;
+try {
+  const response = await fetch('./firmware.hex', { cache: 'no-store' });
+  if (!response.ok) throw new Error('Firmware file is not available yet (HTTP ' + response.status + '). Wait for the GitHub Actions deployment to finish.');
+  hex = await response.text();
+  if (!hex.trim().startsWith(':')) throw new Error('Firmware file does not look like an Intel HEX file.');
+  firmwareInfo.textContent = 'Firmware ready · ' + new Blob([hex]).size.toLocaleString() + ' bytes of HEX text';
+  if (!('serial' in navigator)) {
+    status('This browser does not provide Web Serial. Use desktop Chrome or Edge.');
+  } else {
+    flasherModule = await import('https://esm.sh/webserial-flasher');
+    flashButton.disabled = false;
+    status('Ready. Connect the board with USB, then press the button.');
+  }
+} catch (error) {
+  status('Cannot prepare flasher: ' + error.message);
+  firmwareInfo.textContent = error.message;
+}
+flashButton.addEventListener('click', async () => {
+  flashButton.disabled = true;
+  progressEl.value = 0;
+  logEl.textContent = '';
+  let transport;
+  try {
+    status('Choose the CP210x serial port in the browser prompt.');
+    const board = flasherModule.BOARDS['arduino-uno'];
+    transport = new flasherModule.WebSerialTransport();
+    await transport.requestPort();
+    status('Opening serial connection…');
+    await transport.open(board.baudRate);
+    status('Synchronising with the Uno bootloader…');
+    const programmer = new flasherModule.STK500(transport, board);
+    await programmer.bootload(hex, (message, percent) => {
+      progressEl.value = Number.isFinite(percent) ? percent : progressEl.value;
+      status(message + (Number.isFinite(percent) ? ' (' + Math.round(percent) + '%)' : ''));
+    });
+    progressEl.value = 100;
+    status('Flash completed successfully. The board should restart automatically.');
+  } catch (error) {
+    status('Flash failed: ' + (error && error.message ? error.message : String(error)));
+    log('Check USB data cable, CP210x driver, selected port, and that nothing is connected to D0/D1.');
+  } finally {
+    try { if (transport) await transport.close(); } catch (_) {}
+    flashButton.disabled = !flasherModule || !hex || !('serial' in navigator);
+  }
+});
+</script>
+</body></html>
