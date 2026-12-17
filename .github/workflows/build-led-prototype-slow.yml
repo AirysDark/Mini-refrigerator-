@@ -1,0 +1,87 @@
+name: Build slow LED prototype firmware
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "prototype/SdAvrBootloaderTest/LEDFlashTest/**"
+      - ".github/workflows/build-led-prototype-slow.yml"
+  pull_request:
+    paths:
+      - "prototype/SdAvrBootloaderTest/LEDFlashTest/**"
+      - ".github/workflows/build-led-prototype-slow.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    name: Build slow LED diagnostic firmware
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Arduino CLI and AVR core
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install SD library and compile slow prototype
+        shell: bash
+        run: |
+          set -euo pipefail
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+          arduino-cli lib install SD
+
+          config="prototype/SdAvrBootloaderTest/LEDFlashTest/Config.cpp"
+          python3 - "$config" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          source = source.replace(
+              "  100,   // rapidHalfPeriodMs: 100 ms on/off = 5 flashes per second",
+              "  1000,   // rapidHalfPeriodMs: 1000 ms on/off"
+          )
+          source = source.replace(
+              "  1000,  // slowHalfPeriodMs: 1000 ms on/off = one flash every 2 seconds",
+              "  1000,  // slowHalfPeriodMs: 1000 ms on/off"
+          )
+          if "  1000,   // rapidHalfPeriodMs" not in source or "  1000,  // slowHalfPeriodMs" not in source:
+              raise SystemExit("Could not apply slow timing settings")
+          path.write_text(source)
+          PY
+
+          mkdir -p build/slow
+          arduino-cli compile --fqbn arduino:avr:uno --warnings all --output-dir "build/slow" prototype/SdAvrBootloaderTest/LEDFlashTest
+          hex_file="$(find "build/slow" -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
+          test -n "$hex_file"
+          grep -q '^:00000001FF' "$hex_file"
+          cp "$hex_file" "build/prototype-slow.hex"
+          test -s "build/prototype-slow.hex"
+          ls -lh "build/prototype-slow.hex"
+
+      - name: Publish built firmware into Pages source
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          cp "build/prototype-slow.hex" "docs/prototype-slow.hex"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "docs/prototype-slow.hex"
+          if ! git diff --cached --quiet; then
+            git commit -m "Build slow LED prototype firmware"
+            git push
+          fi
+
+      - name: Upload slow firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: led-prototype-slow
+          path: build/prototype-slow.hex
+          if-no-files-found: error
+          retention-days: 14
+

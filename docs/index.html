@@ -40,7 +40,18 @@
     <p><a href="https://github.com/AirysDark/Mini-refrigerator-/tree/main/Drivers">View the original driver ZIP in the repository</a></p>
   </section>
   <section class="panel">
-    <h2>Flash controller</h2>
+    <h2>Prototype selector</h2>
+    <p>Select the firmware build to flash. The LED prototypes are SD-reader diagnostics, not the production controller.</p>
+    <label for="prototype-select">Firmware</label>
+    <select id="prototype-select" style="display:block;width:100%;padding:12px;margin:10px 0 14px;border-radius:8px;background:#030712;color:#e5e7eb;border:1px solid #475569">
+      <option value="controller">Production refrigerator controller</option>
+      <option value="fast">Prototype — fast LED flash</option>
+      <option value="slow">Prototype — slow LED flash</option>
+    </select>
+    <p id="prototype-description" class="muted">Choose the firmware you want to flash.</p>
+  </section>
+  <section class="panel">
+    <h2>Flash selected firmware</h2>
     <p>Target: <b>Arduino Uno / ATmega328P · STK500v1 · 115200 baud</b></p>
     <p id="firmware-info" class="muted">Loading firmware file…</p>
     <button id="choose-port" disabled>Choose serial port</button>
@@ -74,15 +85,12 @@ const firmwareInfo = document.querySelector('#firmware-info');
 function log(message) { logEl.textContent += '\n' + message; logEl.scrollTop = logEl.scrollHeight; }
 function status(message) { statusEl.textContent = message; log(message); }
 let hex = '';
+let activeFirmware = 'controller';
 let flasherModule;
 let transport;
 let selectedPort = false;
 try {
-  const response = await fetch('./firmware.hex', { cache: 'no-store' });
-  if (!response.ok) throw new Error('Firmware file is not available yet (HTTP ' + response.status + '). Wait for the GitHub Actions deployment to finish.');
-  hex = await response.text();
-  if (!hex.trim().startsWith(':')) throw new Error('Firmware file does not look like an Intel HEX file.');
-  firmwareInfo.textContent = 'Firmware ready · ' + new Blob([hex]).size.toLocaleString() + ' bytes of HEX text';
+  await loadSelectedFirmware();
   if (!('serial' in navigator)) {
     status('This browser does not provide Web Serial. Use desktop Chrome or Edge.');
   } else {
@@ -94,6 +102,37 @@ try {
   status('Cannot prepare flasher: ' + error.message);
   firmwareInfo.textContent = error.message;
 }
+async function loadSelectedFirmware() {
+  const selector = document.querySelector('#prototype-select');
+  const builds = {
+    controller: { file: './firmware.hex', label: 'Production refrigerator controller', detail: 'Normal mini-refrigerator fan-controller firmware.' },
+    fast: { file: './prototype-fast.hex', label: 'Fast LED prototype', detail: 'LED pattern: 100 ms on, 100 ms off.' },
+    slow: { file: './prototype-slow.hex', label: 'Slow LED prototype', detail: 'LED pattern: 1 second on, 1 second off.' }
+  };
+  const build = builds[selector.value];
+  activeFirmware = selector.value;
+  flashButton.disabled = true;
+  firmwareInfo.textContent = 'Loading ' + build.label + '…';
+  document.querySelector('#prototype-description').textContent = build.detail;
+  const response = await fetch(build.file, { cache: 'no-store' });
+  if (!response.ok) throw new Error(build.label + ' is not deployed yet (HTTP ' + response.status + '). Run the matching GitHub Actions workflow.');
+  const nextHex = await response.text();
+  if (!nextHex.trim().startsWith(':') || !nextHex.includes(':00000001FF')) throw new Error(build.label + ' is not a valid Intel HEX image.');
+  hex = nextHex;
+  firmwareInfo.textContent = build.label + ' ready · ' + new Blob([hex]).size.toLocaleString() + ' bytes of HEX text';
+  flashButton.disabled = !selectedPort;
+}
+document.querySelector('#prototype-select').addEventListener('change', async () => {
+  try {
+    await loadSelectedFirmware();
+    status('Selected firmware is ready. Press “Flash firmware” when ready.');
+  } catch (error) {
+    hex = '';
+    flashButton.disabled = true;
+    firmwareInfo.textContent = error.message;
+    status('Cannot load selected firmware: ' + error.message);
+  }
+});
 choosePortButton.addEventListener('click', async () => {
   try {
     if (!flasherModule) throw new Error('Flasher library is not ready.');
@@ -104,7 +143,7 @@ choosePortButton.addEventListener('click', async () => {
     await transport.requestPort();
     selectedPort = true;
     portInfo.textContent = 'Serial port selected. You can now flash the firmware.';
-    flashButton.disabled = false;
+    flashButton.disabled = !hex;
     status('Serial port selected. Press “Flash firmware” when ready.');
   } catch (error) {
     selectedPort = false;
