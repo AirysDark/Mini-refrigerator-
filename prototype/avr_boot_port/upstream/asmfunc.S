@@ -172,8 +172,8 @@ xmit_spi:
 	lsl	r24
 	sbic	PIN_DO
 	inc	r24
-	; Eight DEC/BRNE iterations take about 1.44 us at 16 MHz.
-	; Roughly 330 kHz SCLK, suitable for SD card initialization.
+	; Rising-edge period is 63 cycles (~254 kHz at 16 MHz), including
+	; data setup/sample and both delay loops; verify linked code and hardware.
 	ldi	r19, 8
 2:	dec	r19
 	brne	2b
