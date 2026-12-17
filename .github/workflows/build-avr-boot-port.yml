@@ -2,7 +2,7 @@ name: Build isolated avr_boot ATmega328P port
 
 on:
   push:
-    branches: [main, prototype-bin-updater]
+    branches: [main, prototype-bin-updater, prototype-bin-updater-hardening]
     paths:
       - "prototype/avr_boot_port/**"
       - ".github/workflows/build-avr-boot-port.yml"
