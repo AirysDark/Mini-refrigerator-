@@ -1,4 +1,4 @@
-#include "../../SdAvrBootloader/src/IntelHexParser.h"
+#include "../../src/IntelHexParser.h"
 #include <assert.h>
 #include <stdint.h>
 #include <iostream>
@@ -83,7 +83,7 @@ int main() {
   assert(report.error == HexError::OutOfOrderData);
 
   CaptureWriter longLine;
-  assert(!run(VALID, 0x7000, report, longLine, 10));
+  assert(!run(VALID, 0x7000, report, longLine, 11));
   assert(!longLine.begun);
   assert(report.error == HexError::InvalidRecord);
 
