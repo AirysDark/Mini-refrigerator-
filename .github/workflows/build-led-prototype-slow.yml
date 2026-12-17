@@ -47,7 +47,7 @@ jobs:
           seen = set()
           updated = []
           for line in lines:
-              match = re.match(r"^(\\s*)\\d+,\\s*//\\s*(rapidHalfPeriodMs|slowHalfPeriodMs):.*$", line)
+              match = re.match(r"^(\s*)\d+,\s*//\s*(rapidHalfPeriodMs|slowHalfPeriodMs):.*$", line)
               if match:
                   indent, name = match.groups()
                   line = f"{indent}{values[name]}, // {name}: {values[name]} ms on/off"
