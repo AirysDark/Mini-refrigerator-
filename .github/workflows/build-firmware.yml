@@ -77,11 +77,17 @@ jobs:
               boot_properties="$(find "$stage/bootloader/extracted" -name library.properties -print -quit)"
             fi
           fi
-          test -n "$boot_properties"
-          boot_root="$(dirname "$boot_properties")"
+          if [[ -n "$boot_properties" ]]; then
+            boot_root="$(dirname "$boot_properties")"
+          else
+            # Some releases omit library.properties; locate the actual source root.
+            boot_header="$(find "$stage/bootloader" -type f -path '*/src/SdAvrBootloader.h' -print -quit)"
+            test -n "$boot_header"
+            boot_root="$(dirname "$(dirname "$boot_header")")"
+          fi
           test -f "$boot_root/src/SdAvrBootloader.h"
-          test -d "$boot_root/examples/InstallSdBootloader"
           test -f "$boot_root/src/SdAvrBootloader.cpp"
+          test -d "$boot_root/examples/InstallSdBootloader"
           rm -rf "$libraries/SdAvrBootloader"
           cp -R "$boot_root" "$libraries/SdAvrBootloader"
 
