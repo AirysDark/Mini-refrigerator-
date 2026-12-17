@@ -24,6 +24,8 @@ jobs:
           sudo apt-get install -y make gcc-avr binutils-avr avr-libc
       - name: Build upstream baseline for ATmega328P
         run: make -C prototype/avr_boot_port
+      - name: Verify boot HEX address range
+        run: python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex
       - name: Report toolchain and image size
         run: |
           avr-gcc --version
