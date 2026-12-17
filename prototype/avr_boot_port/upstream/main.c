@@ -163,7 +163,6 @@ uint8_t doFlash(void)
 #endif
 
     if (Fatfs.fsize < PUP1_HEADER_SIZE) return 0;
-    if (pf_lseek(0) != FR_OK) return 0;
     if (pf_read(header, PUP1_HEADER_SIZE, &br) != FR_OK || br != PUP1_HEADER_SIZE) return 0;
     if (header[0] != 'P' || header[1] != 'U' ||
         header[2] != 'P' || header[3] != '1') return 0;
@@ -187,8 +186,10 @@ uint8_t doFlash(void)
     crc ^= 0xFFFFFFFFUL;
     if (crc != expected_crc) return 0;
 
-    /* Pass 2: rewind and write only after the complete CRC has matched. */
-    if (pf_lseek(PUP1_HEADER_SIZE) != FR_OK) return 0;
+    /* Pass 2: reopen the same file and skip the header without pf_lseek().
+       This avoids linking Petit FatFs's larger cluster-walking seek routine. */
+    if (pf_open(filename) != FR_OK) return 0;
+    if (pf_read(header, PUP1_HEADER_SIZE, &br) != FR_OK || br != PUP1_HEADER_SIZE) return 0;
 #if USE_LED
     for (i = 0; i < 50; i++) { led_write_toggle(); _delay_ms(100); }
 #endif
