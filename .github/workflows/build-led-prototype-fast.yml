@@ -61,17 +61,22 @@ jobs:
           test -n "$hex_file"
           grep -q '^:00000001FF' "$hex_file"
           cp "$hex_file" "build/prototype-fast.hex"
+          objcopy_path="$(find "$HOME/.arduino15" -type f -name avr-objcopy -print -quit)"
+          test -n "$objcopy_path"
+          "$objcopy_path" -I ihex -O binary --gap-fill 0xFF "build/prototype-fast.hex" "build/prototype-fast.bin"
           test -s "build/prototype-fast.hex"
-          ls -lh "build/prototype-fast.hex"
+          test -s "build/prototype-fast.bin"
+          ls -lh "build/prototype-fast.hex" "build/prototype-fast.bin"
 
       - name: Publish built firmware into Pages source
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           cp "build/prototype-fast.hex" "docs/prototype-fast.hex"
+          cp "build/prototype-fast.bin" "docs/prototype-fast.bin"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "docs/prototype-fast.hex"
+          git add "docs/prototype-fast.hex" "docs/prototype-fast.bin"
           if ! git diff --cached --quiet; then
             git commit -m "Build fast LED prototype firmware"
             # Both prototype builds may publish at the same time. Rebase and retry
@@ -91,7 +96,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: led-prototype-fast
-          path: build/prototype-fast.hex
+          path: |
+            build/prototype-fast.hex
+            build/prototype-fast.bin
           if-no-files-found: error
           retention-days: 14
 
