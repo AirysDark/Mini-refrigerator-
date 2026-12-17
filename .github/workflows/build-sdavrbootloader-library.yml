@@ -1,0 +1,81 @@
+name: Build SdAvrBootloader Arduino Library
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "prototype/SdAvrBootloader/**"
+      - "prototype/avr_boot_port/embed_bootloader.py"
+      - ".github/workflows/build-sdavrbootloader-library.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "prototype/SdAvrBootloader/**"
+      - "prototype/avr_boot_port/embed_bootloader.py"
+      - ".github/workflows/build-sdavrbootloader-library.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install AVR toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make gcc-avr binutils-avr avr-libc zip unzip
+
+      - name: Build and validate embedded bootloader image
+        run: |
+          set -euo pipefail
+          make -C prototype/SdAvrBootloader/bootloader/avr_boot_port
+          python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/check_boot_image.py prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.hex
+          python3 prototype/avr_boot_port/embed_bootloader.py
+          test -s prototype/SdAvrBootloader/src/EmbeddedBootloader.h
+          grep -q '^#define SD_BOOTLOADER_IMAGE_VALID 1U' prototype/SdAvrBootloader/src/EmbeddedBootloader.h
+          git diff --check -- prototype/SdAvrBootloader/src/EmbeddedBootloader.h
+
+      - name: Set up Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install Arduino AVR core and SD dependency
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+          arduino-cli lib install SD
+
+      - name: Install generated library
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/Arduino/libraries"
+          rm -rf "$HOME/Arduino/libraries/SdAvrBootloader"
+          cp -R prototype/SdAvrBootloader "$HOME/Arduino/libraries/SdAvrBootloader"
+
+      - name: Compile ISP installer example
+        run: arduino-cli compile --fqbn arduino:avr:uno --warnings all prototype/SdAvrBootloader/examples/InstallSdBootloader
+
+      - name: Package and verify library ZIP
+        run: |
+          set -euo pipefail
+          mkdir -p Library
+          rm -f Library/SdAvrBootloader.zip
+          (cd prototype && zip -r ../Library/SdAvrBootloader.zip SdAvrBootloader)
+          unzip -l Library/SdAvrBootloader.zip
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/library.properties'
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/src/SdAvrBootloader.h'
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/src/EmbeddedBootloader.h'
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/extras/hex_to_bin.py'
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/extras/embed_bootloader.py'
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/examples/InstallSdBootloader/InstallSdBootloader.ino'
+
+      - name: Upload SdAvrBootloader library
+        uses: actions/upload-artifact@v4
+        with:
+          name: SdAvrBootloader-library
+          path: Library/SdAvrBootloader.zip
+          if-no-files-found: error
+          retention-days: 30
