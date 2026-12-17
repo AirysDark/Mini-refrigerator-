@@ -14,13 +14,13 @@ USE_UART      = 0
 CSRC          = upstream/main.c upstream/pff/src/pff.c upstream/diskio.c
 TARGET        = avr_boot_atmega328p
 ASRC          = upstream/asmfunc.S
-OPTIMIZE      = -Os -mcall-prologues -ffunction-sections -fdata-sections
+OPTIMIZE      = -Os -flto -mcall-prologues -ffunction-sections -fdata-sections
 DEFS          = -DBOOT_ADR=$(BOOT_ADR) -DF_CPU=$(F_CPU) -DUSE_LED=$(USE_LED) -DUSE_UART=$(USE_UART) -DSD_CS_PORT=$(SD_CS_PORT) -DSD_CS_DDR=$(SD_CS_DDR) -DSD_CS_BIT=$(SD_CS_BIT)
 DEBUG         = dwarf-2
 ASFLAGS       = -Wa,-adhlns=$(<:.S=.lst),-gstabs $(DEFS)
 ALL_ASFLAGS   = -mmcu=$(MCU_TARGET) -Iupstream -x assembler-with-cpp $(ASFLAGS)
 CFLAGS        = -g$(DEBUG) -Wall $(OPTIMIZE) $(ADDED_CFLAGS) -mmcu=$(MCU_TARGET) -std=c99 $(DEFS) -Iupstream
-LDFLAGS       = -Wl,-Map,$(TARGET).map -Wl,--gc-sections -Wl,--section-start,.text=$(BOOT_ADR)
+LDFLAGS       = -flto -Wl,-Map,$(TARGET).map -Wl,--gc-sections -Wl,--section-start,.text=$(BOOT_ADR)
 OBJ           = $(CSRC:.c=.o) $(ASRC:.S=.o)
 
 CC            = avr-gcc
