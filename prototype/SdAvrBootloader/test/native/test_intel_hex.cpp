@@ -37,9 +37,9 @@ static const char *VALID =
   ":00000001FF\n";
 
 static bool run(const std::string &text, uint32_t limit, HexReport &report,
-                CaptureWriter &writer) {
+                CaptureWriter &writer, uint16_t maxLine = 521) {
   StringReader reader(text);
-  HexOptions options = {limit, 521};
+  HexOptions options = {limit, maxLine};
   return updateIntelHex(reader, writer, options, &report);
 }
 
@@ -53,7 +53,6 @@ int main() {
   assert(writer.memory[0].first == 0 && writer.memory[0].second == 1);
   assert(report.dataBytes == 4 && report.highestAddressExclusive == 4);
 
-  // Bad checksum must be rejected before writer.begin() / any flash write.
   CaptureWriter badChecksum;
   assert(!run(":01000000AA00\n:00000001FF\n", 0x7000, report, badChecksum));
   assert(!badChecksum.begun && badChecksum.memory.empty());
@@ -70,7 +69,7 @@ int main() {
   assert(report.error == HexError::TrailingData);
 
   CaptureWriter outOfRange;
-  assert(!run(":01007000AA85\n:00000001FF\n", 0x7000, report, outOfRange));
+  assert(!run(":01007000AAE5\n:00000001FF\n", 0x7000, report, outOfRange));
   assert(!outOfRange.begun);
   assert(report.error == HexError::AddressOutOfRange);
 
@@ -82,6 +81,11 @@ int main() {
   assert(!run(reversed, 0x7000, report, outOfOrder));
   assert(!outOfOrder.begun);
   assert(report.error == HexError::OutOfOrderData);
+
+  CaptureWriter longLine;
+  assert(!run(VALID, 0x7000, report, longLine, 10));
+  assert(!longLine.begun);
+  assert(report.error == HexError::InvalidRecord);
 
   CaptureWriter writeFailure;
   writeFailure.failAt = 1;
