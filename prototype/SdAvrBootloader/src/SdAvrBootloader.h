@@ -3,7 +3,6 @@
 #include <Arduino.h>
 
 namespace SdAvrBootloader {
-
 struct UpdateResult {
   bool success;
   uint8_t errorCode;
@@ -11,9 +10,7 @@ struct UpdateResult {
   uint32_t highestAddressExclusive;
 };
 
-// Opens the configured HEX file on the SD card, validates it completely,
-// then programs application flash. This is safe to call only from a custom
-// bootloader image correctly linked into the MCU boot section.
+// Reads /FIRMWARE.BIN (PUP1 container) from SD and validates CRC-32 before
+// programming. Safe only from a verified custom boot-section image.
 UpdateResult updateFromSd();
-
-} // namespace SdAvrBootloader
+}
