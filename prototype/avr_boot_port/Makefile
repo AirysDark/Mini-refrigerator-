@@ -45,6 +45,10 @@ $(TARGET).hex: $(TARGET).elf
 
 size: $(TARGET).elf
 	$(SIZE) --mcu=$(MCU_TARGET) $<
+	@flash_bytes=$($(SIZE) --mcu=$(MCU_TARGET) $< | awk 'NR == 2 { print $1 + $2 }'); \
+	  test -n "$flash_bytes" || { echo "Could not parse AVR flash size" >&2; exit 1; }; \
+	  echo "Flash usage (text + data): $flash_bytes / 4096 bytes"; \
+	  test "$flash_bytes" -le 4096 || { echo "Bootloader exceeds 4 KiB boot section" >&2; exit 1; }
 	@echo "Check $(TARGET).map and HEX address range; size output alone is not a placement proof."
 
 clean:
