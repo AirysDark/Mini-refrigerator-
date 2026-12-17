@@ -115,7 +115,7 @@ static uint8_t pagecmp(const DWORD fa, uint8_t buff[SPM_PAGESIZE])
 #define PUP1_MAX_PAYLOAD 0x7000UL
 
 /* Reserve the final two EEPROM bytes for an application-valid marker. */
-#define APP_VALID_EE_ADDR ((uint16_t *)(E2END - 1U))
+#define APP_VALID_EE_ADDR ((uint16_t *)(E2END - 1))
 #define APP_VALID_MAGIC   0xA55AU
 
 static uint32_t read_le32(const BYTE *p)
@@ -333,7 +333,7 @@ int main (void)
         _delay_us(50);
         if (PIND & _BV(PIND3)) {
           if (eeprom_read_word(APP_VALID_EE_ADDR) == APP_VALID_MAGIC &&
-              pgm_read_word(0) != 0xFFFF) {
+              pgm_read_word(0) != 0xFFFFU) {
             ((void(*)(void))0)();
           }
           updater_safe_halt();
