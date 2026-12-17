@@ -109,36 +109,103 @@ static uint8_t pagecmp(const DWORD fa, uint8_t buff[SPM_PAGESIZE])
 	return 0;
 }
 
-void doFlash() {
-	DWORD fa;	/* Flash address */
-	UINT br;	/* Bytes read */
-        #if USE_LED
-	  uint8_t i;
-          for(i=0;i<50;i++) { led_write_toggle();_delay_ms(100);} //Start Programming: Flash WRITE Wildly for 5 secs
-        #endif
 
+#define PUP1_HEADER_SIZE 12U
+#define PUP1_MAX_PAYLOAD ((DWORD)BOOT_ADR)
 
-	for (fa = 0; fa < BOOT_ADR; fa += SPM_PAGESIZE) {	/* Update all application pages */
+static uint32_t read_le32(const BYTE *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
 
-		memset(Buff, 0xFF, SPM_PAGESIZE);		/* Clear buffer */
-		pf_read(Buff, SPM_PAGESIZE, &br);		/* Load a page data */
-							
-		if (pagecmp(fa, Buff)) {		/* Only flash if page is changed */
-			#if USE_LED
-			  led_write_off();
-			  led_power_on();
-			#endif
-			flash_erase(fa);		/* Erase a page */
-			flash_write(fa, Buff);		/* Write it if the data is available */	
-			
-		} else {
+/* Raw reflected IEEE CRC-32 state; caller applies initial/final XOR. */
+static uint32_t crc32_update(uint32_t crc, const BYTE *data, UINT len)
+{
+    UINT i;
+    uint8_t bit;
+    for (i = 0; i < len; i++) {
+        crc ^= data[i];
+        for (bit = 0; bit < 8; bit++) {
+            crc = (crc & 1U) ? ((crc >> 1) ^ 0xEDB88320UL) : (crc >> 1);
+        }
+    }
+    return crc;
+}
 
-		#if USE_LED
-		  led_power_off();
-		  led_write_on();
-		#endif
-		}
-	}
+/* Keep active-high fan/MOSFET controls low if an update fails after erase. */
+static void updater_safe_halt(void)
+{
+    DDRB |= _BV(DDB1) | _BV(DDB2);
+    PORTB &= (uint8_t)~(_BV(PORTB1) | _BV(PORTB2));
+    for (;;) { }
+}
+
+/*
+ * Validate the complete PUP1 payload before the first Flash erase, then
+ * program and verify each page. Returns zero only for a pre-erase rejection.
+ * A failure after programming starts halts instead of jumping to the app.
+ */
+uint8_t doFlash(void)
+{
+    BYTE header[PUP1_HEADER_SIZE];
+    DWORD payload_size;
+    DWORD remaining;
+    DWORD fa;
+    UINT br;
+    UINT chunk;
+    uint32_t expected_crc;
+    uint32_t crc;
+    uint8_t i;
+
+    if (Fatfs.fsize < PUP1_HEADER_SIZE) return 0;
+    if (pf_lseek(0) != FR_OK) return 0;
+    if (pf_read(header, PUP1_HEADER_SIZE, &br) != FR_OK || br != PUP1_HEADER_SIZE) return 0;
+    if (header[0] != 'P' || header[1] != 'U' ||
+        header[2] != 'P' || header[3] != '1') return 0;
+
+    payload_size = read_le32(&header[4]);
+    expected_crc = read_le32(&header[8]);
+    if (payload_size == 0 || payload_size > PUP1_MAX_PAYLOAD) return 0;
+    if (Fatfs.fsize != (DWORD)PUP1_HEADER_SIZE + payload_size) return 0;
+
+    /* Pass 1: stream and validate every payload byte before touching Flash. */
+    if (pf_lseek(PUP1_HEADER_SIZE) != FR_OK) return 0;
+    remaining = payload_size;
+    crc = 0xFFFFFFFFUL;
+    while (remaining != 0) {
+        chunk = remaining > SPM_PAGESIZE ? SPM_PAGESIZE : (UINT)remaining;
+        if (pf_read(Buff, chunk, &br) != FR_OK || br != chunk) return 0;
+        crc = crc32_update(crc, Buff, chunk);
+        remaining -= chunk;
+    }
+    crc ^= 0xFFFFFFFFUL;
+    if (crc != expected_crc) return 0;
+
+    /* Pass 2: rewind and write only after the complete CRC has matched. */
+    if (pf_lseek(PUP1_HEADER_SIZE) != FR_OK) return 0;
+#if USE_LED
+    for (i = 0; i < 50; i++) { led_write_toggle(); _delay_ms(100); }
+#endif
+    remaining = payload_size;
+    for (fa = 0; remaining != 0; fa += SPM_PAGESIZE) {
+        memset(Buff, 0xFF, SPM_PAGESIZE);
+        chunk = remaining > SPM_PAGESIZE ? SPM_PAGESIZE : (UINT)remaining;
+        if (pf_read(Buff, chunk, &br) != FR_OK || br != chunk) updater_safe_halt();
+
+        if (pagecmp(fa, Buff)) {
+#if USE_LED
+            led_write_off();
+            led_power_on();
+#endif
+            flash_erase(fa);
+            flash_write(fa, Buff);
+            /* Verify the bytes from Flash after the write, not before it. */
+            if (pagecmp(fa, Buff)) updater_safe_halt();
+        }
+        remaining -= chunk;
+    }
+    return 1;
 }
 
 void checkFile() {
@@ -207,16 +274,13 @@ void checkFile() {
           return;
 	}
 
-        /* Reject empty/oversize images before the first application-page erase. */
-        if (Fatfs.fsize == 0 || Fatfs.fsize > BOOT_ADR) {
+        if (!doFlash()) {
 #if USE_UART
-          UART_puts(PSTR("Invalid firmware size"));
+          UART_puts(PSTR("Invalid PUP1 image; Flash unchanged"));
           UART_newline();
 #endif
           return;
         }
-
-        doFlash();
 
 	#if USE_LED
           led_write_off();
