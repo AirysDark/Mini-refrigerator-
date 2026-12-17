@@ -44,7 +44,7 @@ $(TARGET).hex: $(TARGET).elf
 	$(OBJCOPY) -j .text -j .data -O ihex $< $@
 
 size: $(TARGET).elf
-	$(SIZE) -C --mcu=$(MCU_TARGET) $<
+	$(SIZE) --mcu=$(MCU_TARGET) $<
 	@echo "Check $(TARGET).map and HEX address range; size output alone is not a placement proof."
 
 clean:
