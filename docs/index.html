@@ -78,7 +78,7 @@ try {
   if (!('serial' in navigator)) {
     status('This browser does not provide Web Serial. Use desktop Chrome or Edge.');
   } else {
-    flasherModule = await import('https://esm.sh/gh/vielang/webserial-flasher@main?bundle');
+    flasherModule = await import('https://esm.sh/webserial-flasher@1.0.1?bundle');
     choosePortButton.disabled = false;
     status('Ready. Connect the board by USB, then choose its serial port.');
   }
