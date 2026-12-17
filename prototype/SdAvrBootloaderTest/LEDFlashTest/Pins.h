@@ -11,7 +11,6 @@ extern const uint8_t SPI_MOSI;
 extern const uint8_t SPI_MISO;
 extern const uint8_t SPI_CLOCK;
 extern const uint8_t EXTERNAL_LED;
-extern const uint8_t ONBOARD_LED;
 }
 
 #endif
