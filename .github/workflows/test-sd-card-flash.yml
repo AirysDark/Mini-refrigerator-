@@ -5,10 +5,12 @@ on:
     branches: [main, prototype-sd-bootloader]
     paths:
       - "prototype/SdAvrBootloader/**"
+      - "prototype/SdAvrBootloaderTest/**"
       - ".github/workflows/test-sd-card-flash.yml"
   pull_request:
     paths:
       - "prototype/SdAvrBootloader/**"
+      - "prototype/SdAvrBootloaderTest/**"
       - ".github/workflows/test-sd-card-flash.yml"
   workflow_dispatch:
 
@@ -17,7 +19,7 @@ permissions:
 
 jobs:
   simulate-sd-update:
-    name: Simulate SD-card firmware update (no hardware)
+    name: Build LED test and simulate SD-card update
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -28,39 +30,52 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y dosfstools mtools g++
 
-      - name: Run existing Intel HEX parser tests
+      - name: Install Arduino CLI and AVR core
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Update package index and install Uno core
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+
+      - name: Run Intel HEX parser unit tests
         run: sh prototype/SdAvrBootloader/test/native/run-tests.sh
 
-      - name: Create test firmware image
+      - name: Compile rapid-then-slow LED test for Arduino Uno
         run: |
-          mkdir -p build/sd-root
-          # Four bytes of test data at address 0; valid checksum and EOF.
-          printf ':0400000001020304F2\n:00000001FF\n' > build/sd-root/FIRMWARE.HEX
-          test -s build/sd-root/FIRMWARE.HEX
-          grep -q '^:00000001FF$' build/sd-root/FIRMWARE.HEX
+          mkdir -p build/led-test
+          arduino-cli compile \
+            --fqbn arduino:avr:uno \
+            --warnings all \
+            --output-dir build/led-test \
+            prototype/SdAvrBootloaderTest/LEDFlashTest
+          HEX_FILE="$(find build/led-test -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
+          test -n "$HEX_FILE"
+          cp "$HEX_FILE" build/FIRMWARE.HEX
+          test -s build/FIRMWARE.HEX
+          grep -q '^:00000001FF' build/FIRMWARE.HEX
 
-      - name: Build a FAT16 SD-card image and copy firmware onto it
+      - name: Build FAT16 SD-card image and copy compiled firmware
         run: |
           truncate -s 16M build/test-sd-card.img
           mkfs.vfat -F 16 build/test-sd-card.img
-          mmd -i build/test-sd-card.img ::/UPDATE
-          mcopy -i build/test-sd-card.img build/sd-root/FIRMWARE.HEX ::/FIRMWARE.HEX
+          mcopy -i build/test-sd-card.img build/FIRMWARE.HEX ::/FIRMWARE.HEX
           mdir -i build/test-sd-card.img ::
-          mcopy -i build/test-sd-card.img ::/FIRMWARE.HEX build/FIRMWARE.HEX
-          cmp build/sd-root/FIRMWARE.HEX build/FIRMWARE.HEX
+          mcopy -i build/test-sd-card.img ::/FIRMWARE.HEX build/FIRMWARE-from-SD.HEX
+          cmp build/FIRMWARE.HEX build/FIRMWARE-from-SD.HEX
 
-      - name: Validate SD-card HEX with mock flash writer
+      - name: Validate compiled LED HEX with mock flash writer
         run: |
           c++ -std=c++11 -Wall -Wextra -Werror \
             prototype/SdAvrBootloader/src/IntelHexParser.cpp \
             prototype/SdAvrBootloader/test/native/test_sd_image.cpp \
             -o build/test_sd_image
-          build/test_sd_image build/FIRMWARE.HEX
+          build/test_sd_image build/FIRMWARE-from-SD.HEX
 
-      - name: Upload simulated SD card and test firmware
+      - name: Upload SD-card image and compiled firmware
         uses: actions/upload-artifact@v4
         with:
-          name: sd-card-flash-simulation
+          name: sd-card-led-flash-test
           path: |
             build/test-sd-card.img
             build/FIRMWARE.HEX
