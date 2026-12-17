@@ -33,10 +33,12 @@ bool parseByte(const char *line, uint16_t pos, uint8_t &out) {
 }
 
 bool nextLine(ByteReader &reader, char *line, uint16_t capacity,
-              uint16_t &length, bool &atEnd, HexError &error) {
+              uint16_t maxAllowed, uint16_t &length, bool &atEnd,
+              HexError &error) {
   length = 0;
   atEnd = false;
   bool sawAny = false;
+  if (maxAllowed > capacity - 1) maxAllowed = capacity - 1;
   while (true) {
     const int c = reader.readByte();
     if (c < 0) {
@@ -47,7 +49,7 @@ bool nextLine(ByteReader &reader, char *line, uint16_t capacity,
     sawAny = true;
     if (c == '\n') break;
     if (c == '\r') continue;
-    if (length + 1 >= capacity) {
+    if (length >= maxAllowed) {
       error = HexError::LineTooLong;
       return false;
     }
@@ -65,15 +67,12 @@ bool parsePass(ByteReader &reader, const HexOptions &options,
   while (!state.eofSeen) {
     uint16_t length = 0;
     bool atEnd = false;
-    if (!nextLine(reader, line, sizeof(line), length, atEnd, state.error)) {
+    if (!nextLine(reader, line, sizeof(line), options.maxLineLength,
+                  length, atEnd, state.error)) {
       if (state.error != HexError::None) return false;
       break;
     }
-    if (length == 0) continue; // Blank lines are tolerated before EOF.
-    if (state.eofSeen) {
-      state.error = HexError::TrailingData;
-      return false;
-    }
+    if (length == 0) continue;
     if (length < 11 || line[0] != ':' || ((length - 1U) & 1U)) {
       state.error = HexError::InvalidRecord;
       return false;
@@ -144,7 +143,6 @@ bool parsePass(ByteReader &reader, const HexOptions &options,
         return false;
       }
       state.eofSeen = true;
-      // After EOF, only whitespace is accepted.
       while (true) {
         const int c = reader.readByte();
         if (c < 0) break;
@@ -209,7 +207,6 @@ bool updateIntelHex(ByteReader &reader, ByteWriter &writer,
                            validation.highestAddressExclusive, validation.records};
     return false;
   }
-
   if (!writer.begin()) {
     if (report) *report = {HexError::WriterError, validation.dataBytes,
                            validation.highestAddressExclusive, validation.records};
