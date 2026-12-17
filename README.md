@@ -71,3 +71,17 @@ See [WIRING.md](WIRING.md) for the wiring overview, component checks, regulator 
 ## Automated build
 
 GitHub Actions compiles the firmware for `arduino:avr:uno` on pushes affecting `firmware/**` and on manual workflow runs. The build artifact is named `mini-refrigerator-firmware-uno`.
+
+## Browser-based firmware flasher
+
+The repository includes a GitHub Pages flasher for the Keyestudio MAX KS0500 / KS0501 (ATmega328P, Uno-compatible):
+
+- Website (after Pages is enabled and the deployment workflow succeeds): https://airysdark.github.io/Mini-refrigerator-/
+- The flasher workflow compiles the current sketch as `arduino:avr:uno`, places the resulting Intel HEX file into the Pages artifact, and deploys the website.
+- Use a desktop Chrome or Edge browser with Web Serial support, a USB-C data cable, and the CP210x driver if required.
+- Close Serial Monitor and disconnect anything attached to D0/RX and D1/TX before flashing.
+- The website writes firmware directly over USB serial using the Uno STK500 bootloader. It does not need an account or a server-side upload of your board data.
+
+**First-time setup:** In the GitHub repository, open **Settings → Pages** and set the build/deployment source to **GitHub Actions** if it is not already configured. Then open **Actions → Deploy firmware flasher to GitHub Pages** and confirm that the run completes. The website will not be live until GitHub Pages is enabled and the workflow succeeds.
+
+The flasher is intended for desktop Chromium browsers; Android mobile browsers may not expose Web Serial. Flashing overwrites the existing program. Confirm sensor assumptions and inspect the hardware before powering the fan/heater circuits.
