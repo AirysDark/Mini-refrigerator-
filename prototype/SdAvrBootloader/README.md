@@ -61,3 +61,16 @@ Host tests use mock readers/writers and never program hardware. Passing tests do
 - Test on the exact target board with ISP recovery and power-loss tests.
 
 The HEX parser remains in the tree for independent testing and comparison. No physical MCU test is implied by CI.
+
+
+## Embedded AVR bootloader port
+
+The dedicated ATmega328P bootloader port, its upstream sources and retained licence notices, AVR-GCC Makefile, PUP1 HEX-to-BIN converter, boot-image range checker, and converter tests are now consolidated under `bootloader/avr_boot_port/`. Build from the repository root with:
+
+```sh
+make -C prototype/SdAvrBootloader/bootloader/avr_boot_port
+python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/check_boot_image.py prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.hex
+python3 -m unittest discover -s prototype/SdAvrBootloader/bootloader/avr_boot_port -p 'test_hex_to_bin.py' -v
+```
+
+This is a packaging and source-layout consolidation, not hardware certification. Do not flash the prototype until the workflow passes and boot-section layout, fuses, power-interruption behavior, and recovery on a spare MCU have been validated.
