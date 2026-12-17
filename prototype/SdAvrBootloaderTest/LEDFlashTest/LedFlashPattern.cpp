@@ -11,6 +11,9 @@ unsigned long lastTransitionMs = 0;
 
 void setExternalLed(bool on) {
   if (!ledFlashConfig().useExternalLed) {
+    // Leave the external pin safely high-impedance when disabled.
+    digitalWrite(Pins::EXTERNAL_LED, LOW);
+    pinMode(Pins::EXTERNAL_LED, INPUT);
     return;
   }
 
@@ -20,22 +23,10 @@ void setExternalLed(bool on) {
   digitalWrite(Pins::EXTERNAL_LED, LOW);  // Disable internal pull-up.
   pinMode(Pins::EXTERNAL_LED, on ? OUTPUT : INPUT);
 }
-
-void setLeds(bool on) {
-  if (ledFlashConfig().useOnboardLed) {
-    digitalWrite(Pins::ONBOARD_LED, on ? HIGH : LOW);
-  }
-  setExternalLed(on);
-}
 }
 
 void ledFlashPatternBegin() {
-  if (ledFlashConfig().useOnboardLed) {
-    pinMode(Pins::ONBOARD_LED, OUTPUT);
-    digitalWrite(Pins::ONBOARD_LED, LOW);
-  }
   setExternalLed(false);
-
   ledIsOn = false;
   slowMode = false;
   completedRapidFlashes = 0;
@@ -55,7 +46,7 @@ void ledFlashPatternUpdate() {
 
   lastTransitionMs = now;
   ledIsOn = !ledIsOn;
-  setLeds(ledIsOn);
+  setExternalLed(ledIsOn);
 
   // Count a complete rapid flash when the LED switches off.
   if (!slowMode && !ledIsOn) {
