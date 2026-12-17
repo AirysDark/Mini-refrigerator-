@@ -34,11 +34,10 @@
   </section>
   <section class="panel">
     <h2>Windows USB driver</h2>
-    <p>The CP210x Universal Windows Driver ZIP is bundled in this repository under <code>Drivers/</code>. Choose direct download or use the installer helper.</p>
-    <p><a class="button-link" href="https://raw.githubusercontent.com/AirysDark/Mini-refrigerator-/main/Drivers/CP210x_Universal_Windows_Driver.zip" download="CP210x_Universal_Windows_Driver.zip">Download driver ZIP</a></p>
-    <p style="margin-top:10px"><a class="button-link" href="./install-cp210x-driver.ps1" download="install-cp210x-driver.ps1">Download Windows auto-install helper</a></p>
-    <p class="muted small">For installation, download the helper, then right-click it in Downloads and choose <b>Run with PowerShell</b>. Approve the Windows administrator prompt. The script downloads the ZIP stored in this repository, extracts it, and asks Windows to install the driver. Browsers cannot install device drivers silently; you must start the helper yourself.</p>
-    <p><a href="https://github.com/AirysDark/Mini-refrigerator-/tree/main/Drivers">View the repository Drivers folder</a></p>
+    <p>The CP210x Universal Windows Driver is embedded inside a single self-contained PowerShell installer. You do not need to download a separate ZIP, and the installer does not need an internet connection.</p>
+    <p><a class="button-link" href="./install-cp210x-driver.ps1" download="install-cp210x-driver.ps1">Download self-contained Windows driver installer</a></p>
+    <p class="muted small">After downloading, open Downloads, right-click the .ps1 file and choose <b>Run with PowerShell</b>. Approve the Windows administrator prompt. The script extracts its embedded driver package and asks Windows to install it. Browsers cannot install drivers silently, so you must run the script yourself.</p>
+    <p><a href="https://github.com/AirysDark/Mini-refrigerator-/tree/main/Drivers">View the original driver ZIP in the repository</a></p>
   </section>
   <section class="panel">
     <h2>Flash controller</h2>
