@@ -4,6 +4,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <utility>
 
 using namespace SdAvrBootloader;
 
@@ -85,7 +86,7 @@ int main() {
   CaptureWriter longLine;
   assert(!run(VALID, 0x7000, report, longLine, 11));
   assert(!longLine.begun);
-  assert(report.error == HexError::InvalidRecord);
+  assert(report.error == HexError::LineTooLong);
 
   CaptureWriter writeFailure;
   writeFailure.failAt = 1;
