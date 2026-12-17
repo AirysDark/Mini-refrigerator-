@@ -11,10 +11,10 @@
 #error "SdAvrBootloader currently supports only ATmega328P."
 #endif
 
-#ifndef PUPII_BOOTLOADER_LINKED_IN_BOOT_SECTION
-#error "Do not build as an ordinary sketch: configure a verified boot-section linker layout."
-#endif
-
+// The updater implementation must only be linked into a boot-section image
+// with an explicitly verified linker layout. Ordinary library consumers may
+// compile this translation unit, but get no updateFromSd() implementation.
+#if defined(PUPII_BOOTLOADER_LINKED_IN_BOOT_SECTION)
 namespace SdAvrBootloader {
 namespace {
 static const uint8_t SD_CS_PIN = 4;
@@ -116,3 +116,4 @@ UpdateResult updateFromSd() {
   return result;
 }
 }
+#endif  // PUPII_BOOTLOADER_LINKED_IN_BOOT_SECTION
