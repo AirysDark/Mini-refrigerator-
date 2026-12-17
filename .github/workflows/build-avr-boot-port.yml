@@ -43,7 +43,7 @@ jobs:
           build_dir="build/sd-update"
           mkdir -p "$build_dir"
           arduino-cli compile --fqbn arduino:avr:uno --output-dir "$build_dir" firmware/MiniRefrigeratorController
-          hex_file="$(find "$build_dir" -maxdepth 1 -type f -name '*.hex' -print -quit)"
+          hex_file="$(find "$build_dir" -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
           test -n "$hex_file"
           python3 prototype/avr_boot_port/hex_to_bin.py "$hex_file" "$build_dir/FIRMWARE.BIN"
           cp "$hex_file" "$build_dir/MiniRefrigeratorController.hex"
