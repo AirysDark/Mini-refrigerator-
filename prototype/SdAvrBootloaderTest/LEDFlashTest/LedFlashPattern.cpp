@@ -1,29 +1,39 @@
 #include "LedFlashPattern.h"
 
-namespace {
-constexpr uint8_t ONBOARD_LED_PIN = LED_BUILTIN;
-constexpr uint8_t EXTERNAL_LED_PIN = 6;  // External 3.3 V LED, active-low sink.
-constexpr uint8_t RAPID_FLASH_COUNT = 20;
-constexpr unsigned long RAPID_HALF_PERIOD_MS = 100;
-constexpr unsigned long SLOW_HALF_PERIOD_MS = 1000;
+#include "Config.h"
+#include "Pins.h"
 
+namespace {
 bool ledIsOn = false;
 bool slowMode = false;
 uint8_t completedRapidFlashes = 0;
 unsigned long lastTransitionMs = 0;
 
 void setExternalLed(bool on) {
+  if (!ledFlashConfig().useExternalLed) {
+    return;
+  }
+
   // Wire 3.3 V -> series resistor -> LED anode; LED cathode -> D6.
   // LOW sinks current to turn it on. INPUT leaves D6 high-impedance when off,
   // avoiding driving 5 V onto the 3.3 V LED supply.
-  digitalWrite(EXTERNAL_LED_PIN, LOW);  // Ensure internal pull-up is disabled.
-  pinMode(EXTERNAL_LED_PIN, on ? OUTPUT : INPUT);
+  digitalWrite(Pins::EXTERNAL_LED, LOW);  // Disable internal pull-up.
+  pinMode(Pins::EXTERNAL_LED, on ? OUTPUT : INPUT);
+}
+
+void setLeds(bool on) {
+  if (ledFlashConfig().useOnboardLed) {
+    digitalWrite(Pins::ONBOARD_LED, on ? HIGH : LOW);
+  }
+  setExternalLed(on);
 }
 }
 
 void ledFlashPatternBegin() {
-  pinMode(ONBOARD_LED_PIN, OUTPUT);
-  digitalWrite(ONBOARD_LED_PIN, LOW);
+  if (ledFlashConfig().useOnboardLed) {
+    pinMode(Pins::ONBOARD_LED, OUTPUT);
+    digitalWrite(Pins::ONBOARD_LED, LOW);
+  }
   setExternalLed(false);
 
   ledIsOn = false;
@@ -33,9 +43,10 @@ void ledFlashPatternBegin() {
 }
 
 void ledFlashPatternUpdate() {
+  const LedFlashConfig& config = ledFlashConfig();
   const unsigned long now = millis();
   const unsigned long halfPeriodMs =
-      slowMode ? SLOW_HALF_PERIOD_MS : RAPID_HALF_PERIOD_MS;
+      slowMode ? config.slowHalfPeriodMs : config.rapidHalfPeriodMs;
 
   // Unsigned subtraction safely handles millis() rollover.
   if (now - lastTransitionMs < halfPeriodMs) {
@@ -44,14 +55,12 @@ void ledFlashPatternUpdate() {
 
   lastTransitionMs = now;
   ledIsOn = !ledIsOn;
-
-  digitalWrite(ONBOARD_LED_PIN, ledIsOn ? HIGH : LOW);
-  setExternalLed(ledIsOn);
+  setLeds(ledIsOn);
 
   // Count a complete rapid flash when the LED switches off.
   if (!slowMode && !ledIsOn) {
     ++completedRapidFlashes;
-    if (completedRapidFlashes >= RAPID_FLASH_COUNT) {
+    if (completedRapidFlashes >= config.rapidFlashCount) {
       slowMode = true;
     }
   }
