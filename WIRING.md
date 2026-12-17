@@ -64,13 +64,15 @@ For the pictured BC547 driver, verify the transistor's actual C/B/E pinout from 
 
 ## Thermistor
 
-For the configured 10 kΩ NTC, B=3950:
+The installed sensor is a glass-encapsulated NTC thermistor recovered from a water cooler. Its exact nominal resistance and beta value are not confirmed yet. The firmware currently assumes 10 kΩ at 25 °C and B=3950; measure the sensor at room temperature or identify its part number before trusting the temperature reading. If its parameters differ, update `THERMISTOR_NOMINAL_OHMS` and `THERMISTOR_BETA` in `Config.h`.
+
+For the current assumed 10 kΩ NTC, B=3950:
 
 ~~~text
 +5 V -> 10 kΩ fixed resistor -> A0 -> NTC thermistor -> GND
 ~~~
 
-Keep the sensor and analog wiring away from fan power wiring. The code averages ADC samples and rejects readings close to either ADC rail or outside -30 to 100 °C. On invalid readings, firmware commands both fans to full/ON.
+Keep the sensor and analog wiring away from fan power wiring. The glass body and exposed leads must not be submerged as-is: use a properly sealed, electrically insulating, waterproof probe enclosure suitable for the intended temperature. Heat-shrink alone is not guaranteed to provide long-term immersion protection. The code averages ADC samples and rejects readings close to either ADC rail or outside -30 to 100 °C. On invalid readings, firmware commands both fans to full/ON.
 
 ## Regulators and capacitors
 
