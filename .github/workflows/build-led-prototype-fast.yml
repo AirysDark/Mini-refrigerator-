@@ -55,7 +55,7 @@ jobs:
               updated.append(line)
           if seen != set(values):
               raise SystemExit(f"Could not update LED timing fields; found {sorted(seen)}")
-          path.write_text("\\n".join(updated) + "\\n")
+          path.write_text("\n".join(updated) + "\n")
           PY
 
           mkdir -p build/fast
