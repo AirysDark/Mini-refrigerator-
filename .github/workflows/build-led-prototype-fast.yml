@@ -74,7 +74,17 @@ jobs:
           git add "docs/prototype-fast.hex"
           if ! git diff --cached --quiet; then
             git commit -m "Build fast LED prototype firmware"
-            git push
+            # Both prototype builds may publish at the same time. Rebase and retry
+            # so one generated HEX file does not overwrite or block the other.
+            for attempt in 1 2 3; do
+              git pull --rebase origin main
+              if git push; then
+                exit 0
+              fi
+              echo "Push attempt ${attempt} was rejected; retrying after rebase."
+            done
+            echo "Could not publish generated firmware after three attempts."
+            exit 1
           fi
 
       - name: Upload fast firmware artifact
