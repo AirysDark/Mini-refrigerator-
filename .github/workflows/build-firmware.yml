@@ -66,9 +66,17 @@ jobs:
           rm -rf "$libraries/SD"
           cp -R "$sd_root" "$libraries/SD"
 
-          # SdAvrBootloader source and example are taken from the checked-in ZIP.
+          # The supplied archive may wrap the actual library ZIP inside it.
           unzip -q Library/SdAvrBootloader-library.zip -d "$stage/bootloader"
           boot_properties="$(find "$stage/bootloader" -name library.properties -print -quit)"
+          if [[ -z "$boot_properties" ]]; then
+            nested_archive="$(find "$stage/bootloader" -type f -name '*.zip' -print -quit)"
+            if [[ -n "$nested_archive" ]]; then
+              mkdir -p "$stage/bootloader/extracted"
+              unzip -q "$nested_archive" -d "$stage/bootloader/extracted"
+              boot_properties="$(find "$stage/bootloader/extracted" -name library.properties -print -quit)"
+            fi
+          fi
           test -n "$boot_properties"
           boot_root="$(dirname "$boot_properties")"
           test -f "$boot_root/src/SdAvrBootloader.h"
