@@ -44,8 +44,48 @@ jobs:
       - name: Update Arduino package index
         run: arduino-cli core update-index
 
-      - name: Install Arduino AVR core
-        run: arduino-cli core install arduino:avr
+      - name: Install Arduino AVR core and SD library
+        run: |
+          arduino-cli core install arduino:avr
+          arduino-cli lib install SD
+
+      - name: Build and verify both PUP1 SD test images before Pages upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variant in fast slow; do
+            work="$RUNNER_TEMP/$variant/LEDFlashTest"
+            mkdir -p "$work" "build/$variant"
+            cp -R prototype/SdAvrBootloaderTest/LEDFlashTest/. "$work/"
+            python3 - "$work/Config.cpp" "$variant" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+          path = Path(sys.argv[1])
+          value = 100 if sys.argv[2] == "fast" else 1000
+          values = {"rapidHalfPeriodMs": value, "slowHalfPeriodMs": value}
+          lines = path.read_text().splitlines()
+          seen = set()
+          output = []
+          for line in lines:
+              match = re.match(r"^(\\s*)\\d+,\\s*//\\s*(rapidHalfPeriodMs|slowHalfPeriodMs):.*$", line)
+              if match:
+                  indent, name = match.groups()
+                  line = f"{indent}{values[name]}, // {name}: {values[name]} ms on/off"
+                  seen.add(name)
+              output.append(line)
+          if seen != set(values):
+              raise SystemExit(f"Could not set LED timing fields: {sorted(seen)}")
+          path.write_text("\\n".join(output) + "\\n")
+          PY
+            arduino-cli compile --fqbn arduino:avr:uno --warnings all --output-dir "build/$variant" "$work"
+            hex_file="$(find "build/$variant" -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
+            test -n "$hex_file"
+            cp "$hex_file" "docs/prototype-$variant.hex"
+            python3 prototype/avr_boot_port/hex_to_bin.py "docs/prototype-$variant.hex" "docs/prototype-$variant.bin"
+            test -s "docs/prototype-$variant.hex"
+            test -s "docs/prototype-$variant.bin"
+          done
 
       - name: Compile Uno firmware
         run: |
@@ -55,7 +95,7 @@ jobs:
             --warnings all \
             --output-dir build \
             firmware/MiniRefrigeratorController
-          HEX_FILE="$(find build -maxdepth 1 -name '*.hex' -print -quit)"
+          HEX_FILE="$(find build -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
           test -n "$HEX_FILE"
           cp "$HEX_FILE" docs/firmware.hex
 
