@@ -76,7 +76,7 @@ jobs:
               output.append(line)
           if seen != set(values):
               raise SystemExit(f"Could not set LED timing fields: {sorted(seen)}")
-          path.write_text("\\n".join(output) + "\\n")
+          path.write_text("\n".join(output) + "\n")
           PY
             arduino-cli compile --fqbn arduino:avr:uno --warnings all --output-dir "build/$variant" "$work"
             hex_file="$(find "build/$variant" -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
