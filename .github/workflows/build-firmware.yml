@@ -52,39 +52,65 @@ jobs:
           libraries="$HOME/Arduino/libraries"
           mkdir -p "$stage/sd" "$stage/bootloader" "$libraries"
 
-          # SD library source is taken from the checked-in SD-master.zip.
+          # Install SD from the supplied ZIP, regardless of its top-level folder name.
           unzip -q Library/SD-master.zip -d "$stage/sd"
           sd_properties="$(find "$stage/sd" -name library.properties -print -quit)"
           if [[ -n "$sd_properties" ]]; then
             sd_root="$(dirname "$sd_properties")"
           else
             sd_header="$(find "$stage/sd" -name SD.h -print -quit)"
-            test -n "$sd_header"
+            if [[ -z "$sd_header" ]]; then
+              echo "::error::SD-master.zip contains no SD.h or library.properties"
+              find "$stage/sd" -maxdepth 4 -type f | head -80
+              exit 1
+            fi
             sd_root="$(dirname "$sd_header")"
           fi
           test -f "$sd_root/SD.h" -o -f "$sd_root/src/SD.h"
           rm -rf "$libraries/SD"
           cp -R "$sd_root" "$libraries/SD"
 
-          # SdAvrBootloader source and example are taken from the checked-in ZIP.
+          # Unpack the supplied bootloader archive and any ZIP nested inside it.
+          # Some releases package the Arduino library as a ZIP within an outer ZIP.
           unzip -q Library/SdAvrBootloader-library.zip -d "$stage/bootloader"
-          boot_properties="$(find "$stage/bootloader" -name library.properties -print -quit)"
-          test -n "$boot_properties"
-          boot_root="$(dirname "$boot_properties")"
-          test -f "$boot_root/src/SdAvrBootloader.h"
-          test -d "$boot_root/examples/InstallSdBootloader"
-          test -f "$boot_root/src/SdAvrBootloader.cpp"
+          for depth in 1 2 3; do
+            while IFS= read -r nested_archive; do
+              [[ -n "$nested_archive" ]] || continue
+              nested_dir="$stage/bootloader/nested-$depth-$(basename "$(dirname "$nested_archive")")"
+              mkdir -p "$nested_dir"
+              unzip -oq "$nested_archive" -d "$nested_dir"
+            done < <(find "$stage/bootloader" -type f -name '*.zip' ! -path '*/nested-*/*' -print)
+          done
+
+          boot_header="$(find "$stage/bootloader" -type f -path '*/src/SdAvrBootloader.h' -print -quit)"
+          if [[ -z "$boot_header" ]]; then
+            echo "::error::Could not find src/SdAvrBootloader.h in SdAvrBootloader-library.zip or its nested ZIPs"
+            find "$stage/bootloader" -maxdepth 6 -type f | head -120
+            exit 1
+          fi
+          boot_root="$(dirname "$(dirname "$boot_header")")"
+          test -f "$boot_root/src/SdAvrBootloader.cpp" || {
+            echo "::error::Found header but missing src/SdAvrBootloader.cpp under $boot_root"
+            find "$stage/bootloader" -maxdepth 6 -type f | head -120
+            exit 1
+          }
+          test -d "$boot_root/examples/InstallSdBootloader" || {
+            echo "::error::ZIP library source lacks examples/InstallSdBootloader under $boot_root"
+            find "$stage/bootloader" -maxdepth 6 -type f | head -120
+            exit 1
+          }
           rm -rf "$libraries/SdAvrBootloader"
           cp -R "$boot_root" "$libraries/SdAvrBootloader"
 
-          # SPI.zip is retained and validated as a supplied archive, but is
-          # deliberately NOT installed. SPI comes from the Arduino AVR core.
-          test -f "$HOME/Arduino/hardware/arduino/avr/libraries/SPI/src/SPI.h" || \
-            test -f "$HOME/.arduino15/packages/arduino/hardware/avr/"*/libraries/SPI/src/SPI.h
-
+          # SPI.zip is retained and validated, but not installed: use the AVR core SPI.
+          spi_header="$(find "$HOME/.arduino15/packages/arduino/hardware/avr" -path '*/libraries/SPI/src/SPI.h' -print -quit)"
+          if [[ -z "$spi_header" ]]; then
+            spi_header="$(find "$HOME/Arduino/hardware/arduino/avr" -path '*/libraries/SPI/src/SPI.h' -print -quit)"
+          fi
+          test -n "$spi_header"
           echo "Installed SD library from: $sd_root"
           echo "Installed SdAvrBootloader library from: $boot_root"
-          echo "SPI source: Arduino AVR core (SPI.zip not installed)"
+          echo "SPI source: $spi_header (SPI.zip not installed)"
 
       - name: Stage bundled ZIP archives in build artifact
         run: |
