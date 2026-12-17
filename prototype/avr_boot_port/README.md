@@ -4,13 +4,13 @@ This directory contains an isolated port investigation of [zevero/avr_boot](http
 
 ## Build and checks
 
-The GitHub Actions workflow .github/workflows/build-avr-boot-port.yml compiles the baseline with AVR-GCC, enforces the 4 KiB size budget, checks the boot HEX address range, runs converter tests, compiles the refrigerator application for an Uno-compatible target, and packages its HEX as a raw FIRMWARE.BIN. The expanded workflow has not yet produced a verified run for the latest converter changes.
+The GitHub Actions workflow .github/workflows/build-avr-boot-port.yml compiles the baseline with AVR-GCC, enforces the 4 KiB size budget, checks the boot HEX address range, runs converter tests, compiles the refrigerator application for an Uno-compatible target, and packages its HEX as a raw FIRMWARE.BIN. The expanded workflow passed in GitHub Actions run #41. It ran six converter tests, compiled the current refrigerator sketch, and generated a 6,118-byte FIRMWARE.BIN.
 
 Commands: make -C prototype/avr_boot_port; python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex; python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v. Convert an application image with python3 prototype/avr_boot_port/hex_to_bin.py input.hex FIRMWARE.BIN.
 
 Provisional build assumptions: ATmega328P, 16 MHz, boot start byte address 0x7000, SD CS on PORTD bit 4 (Arduino D4), diagnostics disabled. These are not confirmed physical board settings. The ELF/map and HEX range must agree with the actual fuses and MCU before installation.
 
-The baseline before hardening reported 3,644 flash bytes. The first passing build after adding the D3 gate, D10/D4 startup handling and file-size guard reported 3,698 bytes, with the HEX range check passing. The later converter and application-build workflow changes still need their own CI result.
+The baseline before hardening reported 3,644 flash bytes. The first passing build after adding the D3 gate, D10/D4 startup handling and file-size guard reported 3,698 bytes, with the HEX range check passing. The expanded CI run passed after those changes: the six converter tests passed, the refrigerator sketch compiled, and the resulting FIRMWARE.BIN was 6,118 bytes.
 
 ## Changes in the hardening branch
 
