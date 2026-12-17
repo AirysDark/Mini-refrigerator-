@@ -12,8 +12,8 @@ This directory contains the experimental microSD firmware-updater library and su
 
 ## Directory layout
 
-- `SdAvrBootloader/` — canonical Arduino library source (`src/`, `examples/`, `library.properties`, and native tests); the build workflow installs this source directly and packages a ZIP artifact.
-- `avr_boot_port/` — separate AVR bootloader porting/reference work, image conversion and validation tools, and their tests.
+- `SdAvrBootloader/` — canonical package containing the Arduino library (`src/`), examples, native tests, and embedded AVR bootloader port/build tools under `bootloader/avr_boot_port/`. The workflow builds the bootloader and packages the complete library ZIP.
+- The former standalone `avr_boot_port/` directory has been consolidated into `SdAvrBootloader/bootloader/avr_boot_port/`; build and image-conversion workflows use this single canonical location.
 - `SdAvrBootloaderTest/LEDFlashTest/` — standalone LED and SD-card diagnostic sketch for hardware bring-up.
 - This README — prototype scope, assumptions, and safety notes.
 
