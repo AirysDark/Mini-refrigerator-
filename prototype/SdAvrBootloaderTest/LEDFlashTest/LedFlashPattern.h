@@ -4,7 +4,9 @@
 #include <Arduino.h>
 
 // Start the external LED verification pattern.
-void ledFlashPatternBegin();
+// Pass true only when a structurally valid PUP1 firmware file was found.
+// Missing/invalid firmware selects a repeating three-flash error pattern.
+void ledFlashPatternBegin(bool firmwareValid);
 
 // Advance the pattern without blocking; call frequently from loop().
 void ledFlashPatternUpdate();
