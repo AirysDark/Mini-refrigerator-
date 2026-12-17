@@ -305,52 +305,44 @@ void checkFile() {
 
 int main (void)
 {
-        /*
-         * D10/PB2 is the active-high turbo-fan driver. Drive it LOW as early
-         * as application code can run. Hardware biasing is still required
-         * during reset, before this code executes.
-         */
+        /* D10/PB2 is an active-high fan driver: force it low as early as
+           software can. External biasing is needed before this code runs. */
         DDRB |= _BV(DDB2);
         PORTB &= (uint8_t)~_BV(PORTB2);
 
-        /* SD chip-select is active-low: leave the card deselected. */
+        /* Keep active-low SD chip select inactive before mounting. */
         DDRD |= _BV(DDD4);
         PORTD |= _BV(PORTD4);
 
-        /* D3-to-GND must be held during reset to enter the SD updater. */
+        /* Hold D3 to GND during reset to request an SD update. */
         DDRD &= (uint8_t)~_BV(DDD3);
         PORTD |= _BV(PORTD3);
+        _delay_us(50);
         if (PIND & _BV(PIND3)) {
-          ((void(*)(void))0)();  /* Button not held: start application. */
+          if (pgm_read_word(0) != 0xFFFF) {
+            ((void(*)(void))0)();
+          }
+          updater_safe_halt();
         }
 
-	#if USE_LED
-          init_leds();
-          uint8_t i=0;
-        #endif
+#if USE_LED
+        init_leds();
+#endif
+#if USE_UART
+        UART_init();
+        UART_puts(PSTR("AVR_BOOT"));
+        UART_newline();
+#endif
+        /* One update attempt; don't retry forever if the file is absent or invalid. */
+        checkFile();
 
-	#if USE_UART
-	  UART_init();
-	  UART_puts(PSTR("AVR_BOOT"));
-          UART_newline();
-	#endif
-	while (1) {
-                #if USE_LED
-                  led_power_on();_delay_ms(200);led_power_off();  //Test Power Led
-                  led_write_on();_delay_ms(200);led_write_off();  //Test Write Led
-		#endif
+        /* Wait for release before handing off to the application. */
+        while (!(PIND & _BV(PIND3))) {
+          _delay_ms(10);
+        }
 
-                checkFile();
-
-		if (pgm_read_word(0) != 0xFFFF) ((void(*)(void))0)();	  //EXIT BOOTLOADER
-    
-		#if USE_UART
-			UART_puts(PSTR("retry"));
-			UART_newline();
-		#endif
-                #if USE_LED
-                  for(i=0;i<10;i++) { led_power_toggle();_delay_ms(200);} //SOMETHING WENT WRONG: Flash Power LED
-		#endif
-	       _delay_ms(5000);              // Retry
-	}
+        if (pgm_read_word(0) != 0xFFFF) {
+          ((void(*)(void))0)();
+        }
+        updater_safe_halt();
 }
