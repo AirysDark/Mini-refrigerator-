@@ -29,7 +29,12 @@ jobs:
       - name: Verify boot HEX address range
         run: python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/check_boot_image.py prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.hex
       - name: Generate embedded bootloader PROGMEM header
-        run: python3 prototype/avr_boot_port/embed_bootloader.py
+        run: |
+          set -euo pipefail
+          python3 prototype/avr_boot_port/embed_bootloader.py
+          test -s prototype/SdAvrBootloader/src/EmbeddedBootloader.h
+          grep -q '^#define SD_BOOTLOADER_IMAGE_VALID 1U' prototype/SdAvrBootloader/src/EmbeddedBootloader.h
+          git diff --check -- prototype/SdAvrBootloader/src/EmbeddedBootloader.h
       - name: Test application HEX-to-PUP1 converter
         run: python3 -m unittest discover -s prototype/SdAvrBootloader/bootloader/avr_boot_port -p 'test_hex_to_bin.py' -v
       - name: Set up Arduino CLI
@@ -58,7 +63,7 @@ jobs:
           rm -rf "$HOME/Arduino/libraries/SdAvrBootloader"
           cp -R prototype/SdAvrBootloader "$HOME/Arduino/libraries/SdAvrBootloader"
       - name: Compile ISP installer example
-        run: arduino-cli compile --fqbn arduino:avr:uno --warnings all --library "$HOME/Arduino/libraries/SdAvrBootloader" prototype/SdAvrBootloader/examples/InstallSdBootloader
+        run: arduino-cli compile --fqbn arduino:avr:uno --warnings all prototype/SdAvrBootloader/examples/InstallSdBootloader
       - name: Package Arduino library ZIP
         run: |
           set -euo pipefail
