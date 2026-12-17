@@ -15,7 +15,7 @@
 #define	_USE_WRITE	0	/* Enable pf_write() function */
 
 #define _FS_FAT12	0	/* Enable FAT12 */
-#define _FS_FAT16	1	/* Enable FAT16 */
+#define _FS_FAT16	0	/* Disable FAT16 to reduce bootloader size; format updater card as FAT32 */
 #define _FS_FAT32	1	/* Enable FAT32 */
 
 
