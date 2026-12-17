@@ -35,7 +35,9 @@
     <h2>Flash controller</h2>
     <p>Target: <b>Arduino Uno / ATmega328P · STK500v1 · 115200 baud</b></p>
     <p id="firmware-info" class="muted">Loading firmware file…</p>
-    <button id="flash" disabled>Connect board and flash</button>
+    <button id="choose-port" disabled>Choose serial port</button>
+    <p id="port-info" class="muted">No serial device selected.</p>
+    <button id="flash" disabled style="margin-top:10px">Flash firmware</button>
     <progress id="progress" max="100" value="0"></progress>
     <p id="status" class="status" role="status">Loading flasher…</p>
     <pre id="log" aria-live="polite">Ready.</pre>
@@ -54,7 +56,9 @@
   </section>
 </main>
 <script type="module">
+const choosePortButton = document.querySelector('#choose-port');
 const flashButton = document.querySelector('#flash');
+const portInfo = document.querySelector('#port-info');
 const statusEl = document.querySelector('#status');
 const logEl = document.querySelector('#log');
 const progressEl = document.querySelector('#progress');
@@ -63,6 +67,8 @@ function log(message) { logEl.textContent += '\n' + message; logEl.scrollTop = l
 function status(message) { statusEl.textContent = message; log(message); }
 let hex = '';
 let flasherModule;
+let transport;
+let selectedPort = false;
 try {
   const response = await fetch('./firmware.hex', { cache: 'no-store' });
   if (!response.ok) throw new Error('Firmware file is not available yet (HTTP ' + response.status + '). Wait for the GitHub Actions deployment to finish.');
@@ -73,23 +79,37 @@ try {
     status('This browser does not provide Web Serial. Use desktop Chrome or Edge.');
   } else {
     flasherModule = await import('https://esm.sh/webserial-flasher');
-    flashButton.disabled = false;
-    status('Ready. Connect the board with USB, then press the button.');
+    choosePortButton.disabled = false;
+    status('Ready. Connect the board by USB, then choose its serial port.');
   }
 } catch (error) {
   status('Cannot prepare flasher: ' + error.message);
   firmwareInfo.textContent = error.message;
 }
+choosePortButton.addEventListener('click', async () => {
+  try {
+    if (!flasherModule) throw new Error('Flasher library is not ready.');
+    transport = new flasherModule.WebSerialTransport();
+    await transport.requestPort();
+    selectedPort = true;
+    portInfo.textContent = 'Serial port selected. You can now flash the firmware.';
+    flashButton.disabled = false;
+    status('Serial port selected. Press “Flash firmware” when ready.');
+  } catch (error) {
+    selectedPort = false;
+    portInfo.textContent = 'No serial port selected.';
+    flashButton.disabled = true;
+    status('Port selection cancelled or failed: ' + (error && error.message ? error.message : String(error)));
+  }
+});
 flashButton.addEventListener('click', async () => {
   flashButton.disabled = true;
   progressEl.value = 0;
   logEl.textContent = '';
-  let transport;
   try {
-    status('Choose the CP210x serial port in the browser prompt.');
+    if (!transport || !selectedPort) throw new Error('Choose a serial port first.');
+    status('Preparing serial connection…');
     const board = flasherModule.BOARDS['arduino-uno'];
-    transport = new flasherModule.WebSerialTransport();
-    await transport.requestPort();
     status('Opening serial connection…');
     await transport.open(board.baudRate);
     status('Synchronising with the Uno bootloader…');
@@ -105,7 +125,8 @@ flashButton.addEventListener('click', async () => {
     log('Check USB data cable, CP210x driver, selected port, and that nothing is connected to D0/D1.');
   } finally {
     try { if (transport) await transport.close(); } catch (_) {}
-    flashButton.disabled = !flasherModule || !hex || !('serial' in navigator);
+    flashButton.disabled = !flasherModule || !hex || !('serial' in navigator) || !selectedPort;
+    choosePortButton.disabled = !flasherModule || !hex || !('serial' in navigator);
   }
 });
 </script>
