@@ -44,7 +44,7 @@ The upstream repository contains a BSD-2-Clause license for its own code, and Pe
 
 ## Implementation progress
 
-An isolated source baseline has now been added at [`../avr_boot_port/`](../avr_boot_port/), with a Makefile configured for ATmega328P, 16 MHz, boot address `0x7000`, and SD CS D4. Upstream source files and license notices are retained in its `upstream/` directory. A dedicated GitHub Actions workflow attempts to compile and report the baseline size/map. This is a baseline build target, not a hardened updater.
+An isolated source baseline has now been added at [`../avr_boot_port/`](../avr_boot_port/), with a Makefile configured for ATmega328P, 16 MHz, boot address `0x7000`, and SD CS D4. Upstream source files and license notices are retained in its `upstream/` directory. The first successful GitHub Actions baseline build with AVR-GCC 14.3.0 reported 3,644 flash bytes, leaving approximately 452 bytes in a 4 KiB boot section before hardening. A HEX address-range checker has also been added; its latest CI run still needs confirmation. This is a baseline build target, not a hardened updater.
 
 ## Next implementation sequence
 
@@ -59,4 +59,4 @@ An isolated source baseline has now been added at [`../avr_boot_port/`](../avr_b
 
 ## Current status
 
-This is an isolated upstream baseline and source-based port investigation, not a completed or hardened bootloader. The AVR-GCC build result is not yet confirmed, the upstream safety gaps remain, and no physical board has been programmed. Do not flash this baseline or the current custom prototype.
+This is an isolated upstream baseline and source-based port investigation, not a completed or hardened bootloader. The baseline compiles and links, but the upstream safety gaps remain and the latest HEX-check CI run is pending. No physical board has been programmed. Do not flash this baseline or the current custom prototype.
