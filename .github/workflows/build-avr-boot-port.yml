@@ -28,6 +28,8 @@ jobs:
         run: make -C prototype/SdAvrBootloader/bootloader/avr_boot_port
       - name: Verify boot HEX address range
         run: python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/check_boot_image.py prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.hex
+      - name: Generate embedded bootloader PROGMEM header
+        run: python3 prototype/avr_boot_port/embed_bootloader.py
       - name: Test application HEX-to-PUP1 converter
         run: python3 -m unittest discover -s prototype/SdAvrBootloader/bootloader/avr_boot_port -p 'test_hex_to_bin.py' -v
       - name: Set up Arduino CLI
@@ -47,6 +49,19 @@ jobs:
           test -n "$hex_file"
           python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/hex_to_bin.py "$hex_file" "$build_dir/FIRMWARE.BIN"
           cp "$hex_file" "$build_dir/MiniRefrigeratorController.hex"
+      - name: Compile ISP installer example
+        run: arduino-cli compile --fqbn arduino:avr:uno --libraries prototype prototype/SdAvrBootloader/examples/InstallSdBootloader
+      - name: Package Arduino library ZIP
+        run: |
+          set -euo pipefail
+          mkdir -p Library
+          rm -f Library/SdAvrBootloader.zip
+          (cd prototype && zip -r ../Library/SdAvrBootloader.zip SdAvrBootloader)
+          unzip -l Library/SdAvrBootloader.zip
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/src/EmbeddedBootloader.h'
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/extras/hex_to_bin.py'
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/extras/embed_bootloader.py'
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/examples/InstallSdBootloader/InstallSdBootloader.ino'
       - name: Report toolchain and image size
         run: |
           avr-gcc --version
@@ -64,3 +79,4 @@ jobs:
             prototype/SdAvrBootloader/bootloader/avr_boot_port/upstream/*.lst
             build/sd-update/FIRMWARE.BIN
             build/sd-update/MiniRefrigeratorController.hex
+            Library/SdAvrBootloader.zip
