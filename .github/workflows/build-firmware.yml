@@ -36,8 +36,32 @@ jobs:
       - name: Install Arduino AVR core
         run: arduino-cli core install arduino:avr
 
-      - name: Install SD library dependency
-        run: arduino-cli lib install SD
+      - name: Install SD library from the checked-in archive
+        run: |
+          set -euo pipefail
+          test -s Library/SD-master.zip
+          test -s Library/SPI.zip
+          test -s Library/SdAvrBootloader-library.zip
+          unzip -tq Library/SD-master.zip
+          unzip -tq Library/SPI.zip
+          unzip -tq Library/SdAvrBootloader-library.zip
+          vendor_dir="$RUNNER_TEMP/sd-library"
+          mkdir -p "$vendor_dir" "$HOME/Arduino/libraries"
+          unzip -q Library/SD-master.zip -d "$vendor_dir"
+          properties="$(find "$vendor_dir" -name library.properties -print -quit)"
+          test -n "$properties"
+          sd_dir="$(dirname "$properties")"
+          test -f "$sd_dir/src/SD.h" -o -f "$sd_dir/SD.h"
+          rm -rf "$HOME/Arduino/libraries/SD"
+          cp -R "$sd_dir" "$HOME/Arduino/libraries/SD"
+
+      - name: Stage checked-in library archives in build artifact
+        run: |
+          set -euo pipefail
+          mkdir -p build/library-dependencies
+          cp Library/SD-master.zip build/library-dependencies/
+          cp Library/SPI.zip build/library-dependencies/
+          cp Library/SdAvrBootloader-library.zip build/library-dependencies/
 
       - name: Install SdAvrBootloader library from canonical source
         run: |
@@ -83,5 +107,6 @@ jobs:
             build/*.bin
             build/*.elf
             build/SdAvrBootloader.zip
+            build/library-dependencies/*.zip
           if-no-files-found: error
           retention-days: 30
