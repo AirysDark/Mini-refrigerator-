@@ -13,7 +13,21 @@ This guide matches the firmware pin assignments. **Do not energize the circuit u
 | 5V | Logic/sensor supply only |
 | GND | Logic ground and common low-voltage supply reference |
 
-These assignments are unique; do not connect the tachometer to D9 or D10. The controller's single source of truth is `firmware/MiniRefrigeratorController/pins.h` (declarations) and `pins.cpp` (definitions). The D11/MOSI, D12/MISO and D13/SCK SPI signals are used only by the separate ISP bootloader-installer sketch, not by the normal refrigerator controller.
+These assignments are unique; do not connect the tachometer to D9 or D10. The controller's single source of truth is `firmware/MiniRefrigeratorController/pins.h` (declarations) and `pins.cpp` (definitions).
+
+### Separate SD-updater / ISP-installer pins
+
+These pins belong to separate bootloader code paths and are **not active in the normal fan-controller sketch**.
+
+| Pin | Function |
+|---|---|
+| D4 | SD-card chip select for the SD self-update bootloader |
+| D10 | ISP target RESET and SPI SS; also the normal sketch's turbo control, so disconnect the fan-driver circuit before ISP installation |
+| D11 / MOSI | Hardware SPI MOSI |
+| D12 / MISO | Hardware SPI MISO |
+| D13 / SCK | Hardware SPI clock |
+
+The SD/ISP assignments are also listed in `pins.h` / `pins.cpp` so the project has one pin-map reference. The separate bootloader library's SD updater and the ISP installer are not running as part of the normal refrigerator controller.
 
 ## Wiring overview
 
