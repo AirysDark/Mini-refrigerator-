@@ -12,6 +12,7 @@ on:
     paths:
       - "prototype/SdAvrBootloader/**"
       - "prototype/SdAvrBootloaderTest/**"
+      - "prototype/avr_boot_port/**"
       - ".github/workflows/test-sd-card-flash.yml"
   workflow_dispatch:
 
