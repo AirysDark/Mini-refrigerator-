@@ -1,5 +1,5 @@
 #include "SdAvrBootloader.h"
-#include "IntelHexParser.h"
+#include "BinaryImage.h"
 #include <SPI.h>
 #include <SD.h>
 #include <avr/boot.h>
@@ -17,13 +17,11 @@
 
 namespace SdAvrBootloader {
 namespace {
-
 static const uint8_t SD_CS_PIN = 4;
-static const char FIRMWARE_PATH[] = "/FIRMWARE.HEX";
+static const char FIRMWARE_PATH[] = "/FIRMWARE.BIN";
 static const uint32_t FLASH_BYTES = 32768UL;
 static const uint32_t APPLICATION_LIMIT = 0x7000UL; // Must match BOOTSZ fuses/linker.
 static const uint16_t FLASH_PAGE_BYTES = 128;
-
 static_assert(SPM_PAGESIZE == FLASH_PAGE_BYTES, "Unexpected ATmega328P flash page size.");
 
 class SdReader : public ByteReader {
@@ -63,17 +61,14 @@ private:
   uint8_t pageBuffer_[SPM_PAGESIZE];
   uint32_t activePage_;
   bool failed_;
-
   void fillBuffer(uint8_t value) {
     for (uint16_t i = 0; i < SPM_PAGESIZE; ++i) pageBuffer_[i] = value;
   }
-
   bool commitPage() {
     if (activePage_ == 0xFFFFFFFFUL) return true;
     if ((activePage_ % SPM_PAGESIZE) != 0 ||
         activePage_ >= APPLICATION_LIMIT ||
         activePage_ + SPM_PAGESIZE > APPLICATION_LIMIT) return false;
-
     const uint8_t savedSreg = SREG;
     cli();
     eeprom_busy_wait();
@@ -90,7 +85,6 @@ private:
     boot_spm_busy_wait();
     boot_rww_enable();
     SREG = savedSreg;
-
     for (uint16_t offset = 0; offset < SPM_PAGESIZE; ++offset) {
       if (pgm_read_byte_near((uint16_t)(activePage_ + offset)) != pageBuffer_[offset]) {
         failed_ = true;
@@ -101,28 +95,24 @@ private:
     return true;
   }
 };
-
-} // namespace
+}
 
 UpdateResult updateFromSd() {
-  UpdateResult result = {false, (uint8_t)HexError::ReaderError, 0, 0};
-  pinMode(10, OUTPUT); // Required for ATmega328P SPI master mode.
+  UpdateResult result = {false, 0, 0, 0};
+  pinMode(10, OUTPUT);
   digitalWrite(10, HIGH);
-  if (!SD.begin(SD_CS_PIN)) return result;
-
+  if (!SD.begin(SD_CS_PIN)) { result.errorCode = (uint8_t)BinError::ReaderError; return result; }
   File file = SD.open(FIRMWARE_PATH, FILE_READ);
-  if (!file) return result;
+  if (!file) { result.errorCode = (uint8_t)BinError::ReaderError; return result; }
 
   SdReader reader(file);
   AvrFlashWriter writer;
-  HexReport report = {HexError::None, 0, 0, 0};
-  const HexOptions options = {APPLICATION_LIMIT, 521};
-  result.success = updateIntelHex(reader, writer, options, &report);
+  BinReport report = {BinError::None, 0, 0, 0};
+  result.success = updateBinaryImage(reader, writer, APPLICATION_LIMIT, &report);
   result.errorCode = (uint8_t)report.error;
-  result.bytesProgrammed = report.dataBytes;
-  result.highestAddressExclusive = report.highestAddressExclusive;
+  result.bytesProgrammed = result.success ? report.imageBytes : 0;
+  result.highestAddressExclusive = result.success ? report.imageBytes : 0;
   file.close();
   return result;
 }
-
-} // namespace SdAvrBootloader
+}
