@@ -1,4 +1,5 @@
 #include "SdCardDiagnostics.h"
+#include "Config.h"
 
 #include "Pins.h"
 #include <SPI.h>
