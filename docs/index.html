@@ -61,7 +61,7 @@
       <option value="slow">Prototype — slow LED flash</option>
     </select>
     <p id="prototype-description" class="muted">Choose the firmware you want to flash.</p>
-    <p><a id="test-download" class="button-link" href="./prototype-fast.hex" download="prototype-fast.hex">Download selected test firmware (.hex)</a></p>
+    <p><a id="test-download" class="button-link" href="./prototype-fast.hex" download="prototype-fast.hex">Download the opposite test firmware (.hex)</a></p>
     <p class="muted small">The downloaded HEX is the test sketch for an Arduino Uno / ATmega328P. Renaming it to <code>FIRMWARE.HEX</code> lets the diagnostic sketch detect the file only; it does not cause the sketch to flash it.</p>
   </section>
   <section class="panel">
@@ -140,9 +140,13 @@ async function loadSelectedFirmware() {
   activeFirmware = selector.value;
   const download = document.querySelector('#test-download');
   if (download && selector.value !== 'controller') {
-    download.href = build.file;
-    download.download = build.file.replace('./', '');
-    download.textContent = 'Download ' + build.label + ' (.hex)';
+    // Offer the opposite speed as the download: fast selected -> download slow,
+    // slow selected -> download fast.
+    const opposite = selector.value === 'fast' ? builds.slow : builds.fast;
+    download.href = opposite.file;
+    download.download = opposite.file.replace('./', '');
+    download.textContent = 'Download opposite test: ' + opposite.label + ' (.hex)';
+    download.setAttribute('aria-label', 'Download opposite test firmware: ' + opposite.label);
   }
   document.querySelector('#flash-heading').textContent = selector.value === 'controller' ? 'Flash normal firmware over USB' : 'Flash test firmware over USB';
   flashButton.disabled = true;
