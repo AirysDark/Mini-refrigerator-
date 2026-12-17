@@ -1,6 +1,6 @@
 # SD updater decisions and hardware inventory
 
-**Status: design decisions recorded; updater is not ready to flash.** This note separates choices made for the prototype from facts that still require physical confirmation.
+**Status: first hardening changes committed; updater is not ready to flash.** This note separates choices made for the prototype from facts that still require physical confirmation.
 
 ## Decisions for the next implementation stage
 
@@ -30,17 +30,16 @@ D10 must remain reserved for the turbo-fan control. The bootloader must delibera
 
 ## Safety gaps still present in the upstream baseline
 
-Source inspection shows the upstream baseline currently:
-- checks for `FIRMWARE.BIN` automatically rather than requiring D3 to be held;
-- does not validate the complete image size and integrity before the first flash erase/write;
-- does not perform post-write read-back verification;
-- retries the file at later resets while it remains on the card.
+The hardening branch now adds:
+- a D3 active-low startup gate: if D3 is not held low, execution jumps to the application;
+- an early software attempt to drive D10/PB2 LOW (turbo fan OFF) and D4 HIGH (SD deselected);
+- a file-size check after opening `FIRMWARE.BIN`, rejecting empty files and files larger than `BOOT_ADR` before `doFlash()`.
 
-The baseline is therefore for build and source investigation only. The intended button gate and any fail-closed image validation must be implemented and tested; documenting a requirement does not mean the code already enforces it. The bootloader currently has limited spare space, so every added safeguard must be measured in CI and may require a different architecture.
+These changes are not yet build-verified. The upstream baseline still does not validate the complete image with a CRC before the first erase/write, does not perform post-write read-back verification, and retains its retry behaviour while the button is held. The D10 output cannot be guaranteed safe during reset before `main()` runs; suitable external biasing remains a hardware requirement. The file-size check does not establish image correctness or authenticity. The bootloader has limited spare space, so every safeguard must be measured in CI and may require a different architecture.
 
 ## Current CI correction
 
-The AVR Makefile size-check recipe must escape shell variable references as `$$flash_bytes` so GNU Make passes `$flash_bytes` to the shell. The prior version produced `lash_bytes` and failed despite the compiler reporting 3,644 bytes of text. CI must also validate the generated HEX address range; a successful size report alone does not prove correct boot-section placement.
+The AVR Makefile size-check recipe now escapes shell variable references as `$flash_bytes` so GNU Make passes `$flash_bytes` to the shell. The previous CI run failed with `test: Illegal number: lash_bytes` despite the compiler reporting 3,644 bytes of text. The corrected recipe still needs a fresh CI result. CI must also validate the generated HEX address range; a successful size report alone does not prove correct boot-section placement.
 
 ## Remaining confirmations
 
