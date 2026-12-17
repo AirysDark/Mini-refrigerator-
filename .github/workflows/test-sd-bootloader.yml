@@ -2,7 +2,7 @@ name: Test SD AVR Bootloader Prototype
 
 on:
   push:
-    branches: [prototype-sd-bootloader]
+    branches: [main, prototype-sd-bootloader]
     paths:
       - "prototype/**"
       - ".github/workflows/test-sd-bootloader.yml"
@@ -20,6 +20,7 @@ jobs:
     name: Intel HEX parser host tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
       - name: Compile and run portable parser tests
         run: sh prototype/SdAvrBootloader/test/native/run-tests.sh
