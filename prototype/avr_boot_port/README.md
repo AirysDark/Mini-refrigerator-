@@ -1,45 +1,52 @@
 # avr_boot ATmega328P port investigation
 
-This directory contains an **isolated baseline build** of [zevero/avr_boot](https://github.com/zevero/avr_boot), configured for the proposed refrigerator-controller target. It is not integrated into the main firmware and is not ready to flash.
+This directory contains an isolated port investigation of [zevero/avr_boot](https://github.com/zevero/avr_boot). It is not integrated into the main refrigerator firmware and is **not ready to flash**.
 
-## Build
+## Build and checks
 
-The GitHub Actions workflow `.github/workflows/build-avr-boot-port.yml` builds the baseline with AVR-GCC and checks that the generated Intel HEX data stays inside the configured boot address range. The first successful baseline run with AVR-GCC 14.3.0 reported 3,644 flash bytes, leaving about 452 bytes of the 4 KiB section before any safety hardening. This is only the baseline build; adding checks may exceed the section budget. To build locally on a system with `gcc-avr`, `avr-libc`, `binutils-avr`, and `make` installed:
+The GitHub Actions workflow .github/workflows/build-avr-boot-port.yml compiles the baseline with AVR-GCC, enforces the 4 KiB size budget, checks the boot HEX address range, runs converter tests, compiles the refrigerator application for an Uno-compatible target, and packages its HEX as a raw FIRMWARE.BIN. The expanded workflow passed in GitHub Actions run #41. It ran six converter tests, compiled the current refrigerator sketch, and generated a 6,118-byte FIRMWARE.BIN.
 
-```sh
-make -C prototype/avr_boot_port
-```
+Commands: make -C prototype/avr_boot_port; python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex; python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v. Convert an application image with python3 prototype/avr_boot_port/hex_to_bin.py input.hex FIRMWARE.BIN.
 
-The proposed build settings are ATmega328P, 16 MHz, boot start byte address `0x7000`, SD CS on PORTD bit 4 (Arduino D4), and diagnostics disabled. The range checker can also be run directly with `python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex`; it validates Intel HEX checksums and ensures data records stay inside `0x7000–0x7FFF`. The build output/map and HEX range check must be inspected to confirm that the complete bootloader fits in the selected 4 KiB section. A successful compiler exit alone does not establish correct fuse settings or hardware behavior.
+Provisional build assumptions: ATmega328P, 16 MHz, boot start byte address 0x7000, SD CS on PORTD bit 4 (Arduino D4), diagnostics disabled. These are not confirmed physical board settings. The ELF/map and HEX range must agree with the actual fuses and MCU before installation.
 
-## Contents and licensing
+The baseline before hardening reported 3,644 flash bytes. The first passing build after adding the D3 gate, D10/D4 startup handling and file-size guard reported 3,698 bytes, with the HEX range check passing. The expanded CI run passed after those changes: the six converter tests passed, the refrigerator sketch compiled, and the resulting FIRMWARE.BIN was 6,118 bytes.
 
-- `upstream/` contains reference source fetched from `zevero/avr_boot`; its license file and original source notices are retained.
-- Petit FatFs files retain ChaN's source notices and licensing terms.
-- `Makefile` is a local adaptation of the upstream build configuration.
+## Changes in the hardening branch
 
-Keep upstream source and the custom port clearly distinguished. Preserve all upstream notices if modifying or redistributing these files.
+- D3 is configured as an input with pull-up; if it is not held LOW at startup, the bootloader jumps to address zero.
+- D10/PB2 is driven LOW by early main() code because the application documents D10 as an active-high turbo-fan driver.
+- D4 is configured HIGH so the proposed active-low SD chip select is inactive before the application handoff.
+- After opening FIRMWARE.BIN, the code rejects a zero-length image or a file larger than BOOT_ADR before entering the flash-write loop.
 
-## Known upstream behavior: do not flash this baseline
+These are initial safeguards, not a complete secure updater. The D10 software setting cannot protect the fan before main() executes; external biasing is still required. The size guard does not detect arbitrary corruption. There is no full-image CRC validation before erase and no post-write read-back verification yet. The upstream retry behaviour remains when the button is held and no usable file is found.
 
-This is intentionally the **unmodified upstream behavior** for a reproducible size/build baseline. Source inspection found limitations that must be resolved before hardware use:
+## Image format
 
-- No pre-flash image-size validation. A short input can cause the remainder of the application region to be filled/programmed as erased bytes.
-- No CRC or other full-image integrity validation before the first erase/write.
-- No post-write read-back verification.
-- The bootloader retries `FIRMWARE.BIN` at each reset while the file remains on the card.
-- It does not implement the project's requested D3 hold-to-update gate.
-- Reset/jump and peripheral states have not been validated for this controller, including the D10 turbo-fan output.
+The upstream bootloader expects a plain contiguous raw root-level FIRMWARE.BIN. It does not accept the custom PUP1 container used by the separate native SdAvrBootloader prototype. The hex_to_bin.py converter validates Intel HEX record checksums and EOF, requires the reset vector at address zero, rejects data outside 0x0000-0x6FFF and fills sparse address gaps with 0xFF. The resulting BIN length is limited to 28,672 bytes. These converter checks do not validate application semantics or provide an image CRC.
 
-The input is a plain contiguous raw `FIRMWARE.BIN`, not the custom `PUP1` image format used by the separate `SdAvrBootloader` experiment.
+## Pin map known from the application README
 
-## Required before any hardware test
+- A0: NTC thermistor divider midpoint.
+- D2: CPU-fan tachometer input.
+- D9: CPU-fan MOSFET driver control.
+- D10: active-high turbo-fan driver control.
 
-1. Confirm exact MCU, clock, wiring, fuse values, and application size.
-2. Add fail-closed file-length validation before any flash modification.
-3. Define a complete-image integrity strategy that validates the entire file before any flash modification, while fitting the boot-section budget.
-4. Add post-write verification and safe failure behavior.
-5. Verify linker/map/HEX address ranges and the 4 KiB limit.
-6. Keep ISP recovery available and test first on a spare MCU with controlled power-interruption tests.
+D3, D4 and D11-D13 are proposed updater pins, not physically verified. D13 is used as the SD clock in the proposed bit-banged wiring and should not also be treated as a status LED.
 
-**Do not flash the baseline to the refrigerator controller.** No physical MCU has been programmed as part of this investigation.
+## Licensing
+
+- upstream/ contains reference source from zevero/avr_boot; original notices and license files are retained.
+- Petit FatFs source retains ChaN's copyright and license notices.
+- Keep upstream source and local changes distinguishable and preserve notices when modifying or redistributing.
+
+## Required before hardware testing
+
+1. Confirm exact MCU, board, clock, wiring, fuse values, and application size.
+2. Confirm an ISP programmer and a tested recovery path.
+3. Validate full-image integrity before the first flash modification; the current raw-BIN flow does not yet do this.
+4. Add post-write read-back verification and define failure behaviour.
+5. Verify linker/map/HEX placement and current size from a passing CI run.
+6. Test on a spare MCU with ISP recovery, including missing, empty, corrupt, oversize and power-interruption cases.
+
+**Do not flash this prototype to the refrigerator controller.** No physical MCU has been programmed or validated.

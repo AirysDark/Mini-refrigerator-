@@ -207,6 +207,15 @@ void checkFile() {
           return;
 	}
 
+        /* Reject empty/oversize images before the first application-page erase. */
+        if (Fatfs.fsize == 0 || Fatfs.fsize > BOOT_ADR) {
+#if USE_UART
+          UART_puts(PSTR("Invalid firmware size"));
+          UART_newline();
+#endif
+          return;
+        }
+
         doFlash();
 
 	#if USE_LED
@@ -226,6 +235,25 @@ void checkFile() {
 
 int main (void)
 {
+        /*
+         * D10/PB2 is the active-high turbo-fan driver. Drive it LOW as early
+         * as application code can run. Hardware biasing is still required
+         * during reset, before this code executes.
+         */
+        DDRB |= _BV(DDB2);
+        PORTB &= (uint8_t)~_BV(PORTB2);
+
+        /* SD chip-select is active-low: leave the card deselected. */
+        DDRD |= _BV(DDD4);
+        PORTD |= _BV(PORTD4);
+
+        /* D3-to-GND must be held during reset to enter the SD updater. */
+        DDRD &= (uint8_t)~_BV(DDD3);
+        PORTD |= _BV(PORTD3);
+        if (PIND & _BV(PIND3)) {
+          ((void(*)(void))0)();  /* Button not held: start application. */
+        }
+
 	#if USE_LED
           init_leds();
           uint8_t i=0;
