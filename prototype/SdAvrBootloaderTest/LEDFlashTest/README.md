@@ -1,43 +1,57 @@
-# LEDFlashTest — SD reader wiring and diagnostics
+# LEDFlashTest — SD reader diagnostics
 
 Target: Arduino Uno / ATmega328P with an SPI SD-card module.
 
-## SD-card reader wiring
+## Pin assignments
 
-| SD-card module pin | Arduino Uno pin |
+All test pin assignments are centralized in `Pins.cpp`; declarations are in `Pins.h`.
+
+| Signal | Arduino Uno pin |
 |---|---|
-| CS / SS | D4 |
-| MOSI / DI | D11 |
-| MISO / DO | D12 |
-| SCK / CLK | D13 |
-| GND | GND |
-| VCC | Supply required by your specific SD module |
+| SD CS / SS | D4 |
+| SPI master select (must be OUTPUT) | D10 |
+| SD MOSI / DI | D11 |
+| SD MISO / DO | D12 |
+| SD SCK / CLK | D13 |
+| External 3.3 V LED control | D6 |
+| Onboard LED | D13 |
+| SD GND | GND |
+| SD VCC | Supply supported by your specific SD module |
 
 **Power warning:** SD cards use 3.3 V logic. Some breakout modules include a regulator and level shifting and can accept 5 V on VCC; bare sockets and some modules cannot. Check the module markings/specification before powering it. Do not connect a bare SD card's signal pins directly to 5 V logic without suitable level shifting.
 
-D10 is configured as OUTPUT to keep the ATmega328P SPI peripheral in master mode. It is not the SD card's CS pin in this test; CS is D4.
-
 ## External LED wiring
 
-The extra LED is assigned to **D6**. Because you want to power it from 3.3 V, wire it as an active-low output:
+The external LED is controlled by **D6**, powered from 3.3 V:
 
 `3.3 V -> 330 Ω to 1 kΩ resistor -> LED anode (+); LED cathode (-) -> D6`
 
-Use a series resistor; do not connect the LED directly between 3.3 V and D6. The code drives D6 LOW to turn the LED on and switches D6 to high-impedance INPUT to turn it off. This avoids driving the 5 V Uno output HIGH against the 3.3 V LED supply. Confirm LED polarity: the anode is usually the longer leg, and the cathode is usually the shorter leg / flat side.
+Use a series resistor. The code drives D6 LOW to turn the LED on and switches D6 to high-impedance INPUT to turn it off, avoiding driving the 5 V Uno output HIGH against the 3.3 V supply. The LED anode is usually the longer leg; the cathode is usually the shorter leg or the side next to the flat edge of the LED body.
 
-## Test behaviour
+D10 must be OUTPUT for the Uno's hardware SPI peripheral to remain in master mode. D10 is not the SD chip-select pin; CS is D4. D13 is both the SPI clock and the Uno onboard LED. SD access completes before the LED pattern starts.
 
-1. Open Serial Monitor at **115200 baud**.
-2. On startup, the sketch attempts to initialize the SD card and open `/FIRMWARE.HEX` in the card's root directory.
-3. Serial output reports whether the card initializes, whether the file exists, and its size.
-4. After the check, both the onboard LED and external D6 LED flash rapidly 20 times, then slowly forever.
+## Change the LED pattern
 
-The onboard LED is on D13, which is also SPI SCK. The sketch completes all SD access before starting the LED pattern so the onboard LED does not toggle during SD transactions.
+Edit **`Config.cpp`**; the flash logic itself does not need to change.
 
-## Files
+- `rapidFlashCount`: number of rapid flashes before switching to slow mode.
+- `rapidHalfPeriodMs`: each ON and OFF interval during rapid flashing. `100` means 100 ms on + 100 ms off.
+- `slowHalfPeriodMs`: each ON and OFF interval during slow flashing. `1000` means 1 second on + 1 second off.
+- `useOnboardLed`: set `true` or `false` to enable/disable the onboard LED.
+- `useExternalLed`: set `true` or `false` to enable/disable the D6 external LED.
 
-- `LEDFlashTest.ino`: setup and main loop.
-- `SdCardDiagnostics.h/.cpp`: SD pin setup and card/file checks.
-- `LedFlashPattern.h/.cpp`: non-blocking onboard and external LED pattern.
+The default is 20 rapid flashes at 100 ms per half-cycle, then 1000 ms per half-cycle, with both LEDs enabled.
 
-This is a **reader diagnostic sketch**, not a bootloader. It only checks that the SD card and `/FIRMWARE.HEX` can be read; it does not program flash. The experimental bootloader still needs a verified boot-section build and physical hardware testing before it can safely update an Uno.
+## Serial diagnostics
+
+Open Serial Monitor at **115200 baud**. At startup, the sketch attempts to initialize the SD card and open `/FIRMWARE.HEX` from the card's root directory. It reports card status, file presence, and file size. Then the LEDs flash rapidly 20 times and slowly forever.
+
+## Source files
+
+- `LEDFlashTest.ino`: sketch entry point.
+- `Pins.h/.cpp`: centralized pin assignments.
+- `Config.h/.cpp`: LED pattern settings.
+- `SdCardDiagnostics.h/.cpp`: SD card and firmware-file checks.
+- `LedFlashPattern.h/.cpp`: non-blocking LED pattern.
+
+This is a **reader diagnostic sketch**, not a bootloader. It checks whether the SD card and `/FIRMWARE.HEX` can be read; it does not program flash. The experimental bootloader still needs a verified boot-section build and physical hardware testing before it can safely update an Uno.
