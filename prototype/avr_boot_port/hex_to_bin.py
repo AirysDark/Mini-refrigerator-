@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Convert an application Intel HEX file to a raw AVR BIN, filling gaps with 0xFF.
+"""Convert Intel HEX into a PUP1-wrapped AVR firmware image.
 
-The output is intended for the SD bootloader's plain FIRMWARE.BIN format.
-It refuses data outside the proposed ATmega328P application range.
+PUP1 layout: magic (4 bytes), payload size (uint32 LE), IEEE CRC-32 (uint32 LE), payload.
+Intel HEX gaps are filled with 0xFF and application addresses must remain below 0x7000.
 """
 from __future__ import annotations
 
 import argparse
+import struct
+import zlib
 from pathlib import Path
 
 APP_LIMIT = 0x7000  # Exclusive; provisional 4 KiB boot section on a 32 KiB ATmega328P.
+PUP1_MAGIC = b"PUP1"
+PUP1_HEADER = struct.Struct("<4sII")
 
 
 def parse_ihex(path: Path) -> bytes:
@@ -94,9 +98,12 @@ def main() -> int:
     parser.add_argument("output_bin", type=Path)
     args = parser.parse_args()
     try:
-        image = parse_ihex(args.input_hex)
-        args.output_bin.write_bytes(image)
-        print(f"Wrote {args.output_bin}: {len(image)} bytes (maximum {APP_LIMIT})")
+        payload = parse_ihex(args.input_hex)
+        if not payload or len(payload) > APP_LIMIT:
+            raise ValueError(f"payload size must be in 1..{APP_LIMIT} bytes")
+        crc = zlib.crc32(payload) & 0xFFFFFFFF
+        args.output_bin.write_bytes(PUP1_HEADER.pack(PUP1_MAGIC, len(payload), crc) + payload)
+        print(f"Wrote {args.output_bin}: PUP1 payload={len(payload)} bytes CRC32=0x{crc:08X}")
         return 0
     except (OSError, UnicodeError, ValueError) as exc:
         parser.error(str(exc))
