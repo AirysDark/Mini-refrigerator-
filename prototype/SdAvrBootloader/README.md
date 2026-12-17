@@ -30,7 +30,7 @@ A plain raw BIN from `avr-objcopy` has no address metadata or CRC header and is 
 
 ## Proven implementation references
 
-Before expanding the custom updater, review [`REFERENCE_REVIEW.md`](./REFERENCE_REVIEW.md), which compares `zevero/avr_boot`, `2boots`, and Optiboot's application-callable `do_spm()` approach. The ATmega328P-specific port investigation is in [`AVR_BOOT_PORTING_PLAN.md`](./AVR_BOOT_PORTING_PLAN.md). It identifies upstream gaps that must be fixed before use: no pre-flash image-size/CRC validation, no post-write read-back verification, and automatic retry on every reset while `FIRMWARE.BIN` remains on the card. The current Arduino `SD.h` adapter is not proven to fit the 4 KiB boot section. The current `PUP1` image format is custom and is not compatible with upstream `avr_boot`'s plain `FIRMWARE.BIN` format.
+Before expanding the custom updater, review [`REFERENCE_REVIEW.md`](./REFERENCE_REVIEW.md), which compares `zevero/avr_boot`, `2boots`, and Optiboot's application-callable `do_spm()` approach. The ATmega328P-specific port investigation is in [`AVR_BOOT_PORTING_PLAN.md`](./AVR_BOOT_PORTING_PLAN.md), and an isolated upstream source/build baseline now lives in [`../avr_boot_port/`](../avr_boot_port/). It identifies upstream gaps that must be fixed before use: no pre-flash image-size/CRC validation, no post-write read-back verification, and automatic retry on every reset while `FIRMWARE.BIN` remains on the card. The current Arduino `SD.h` adapter is not proven to fit the 4 KiB boot section. The current `PUP1` image format is custom and is not compatible with upstream `avr_boot`'s plain `FIRMWARE.BIN` format.
 
 ## Tests
 
