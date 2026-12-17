@@ -33,7 +33,7 @@ The fans have separate control outputs. Arduino GPIO pins are control signals on
 - If the thermistor reading is invalid or outside the configured valid range, firmware commands both controlled fans to full/ON and reports an error over Serial at 115200 baud.
 - CPU fan tach calculation assumes two pulses per revolution; change the configuration constant if the actual fan datasheet differs. Tach readings may be unreliable while the fan's ground is PWM-switched or the fan is off.
 
-Thresholds and pin assignments are in `firmware/MiniRefrigeratorController/Config.h`.
+Thresholds and sensor/control tuning are in `firmware/MiniRefrigeratorController/Config.h`. All controller GPIO assignments are centralised in `firmware/MiniRefrigeratorController/pins.h` and `pins.cpp`; see [WIRING.md](WIRING.md) for the pin table and physical wiring.
 
 ## Power supply and PCB reference
 

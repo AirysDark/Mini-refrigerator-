@@ -1,16 +1,9 @@
 #pragma once
 #include <Arduino.h>
 #include <math.h>
+#include "pins.h"
 
-// Keyes MAX / Arduino Uno pin assignments.
-// A0: glass-encapsulated NTC divider midpoint; confirm sensor parameters before use.
-// D2: CPU fan tachometer input (external interrupt INT0).
-// D9: CPU fan low-side MOSFET/gate-driver PWM control.
-// D10: turbo P-MOSFET/NPN driver control (active HIGH = turbo ON).
-constexpr uint8_t TEMP_SENSOR_PIN = A0;
-constexpr uint8_t CPU_FAN_PWM_PIN = 9;
-constexpr uint8_t CPU_FAN_TACH_PIN = 2;
-constexpr uint8_t TURBO_FAN_CONTROL_PIN = 10;
+// GPIO assignments are declared in pins.h and defined once in pins.cpp.
 
 // Thermistor divider: +5V -> 10 kOhm fixed resistor -> A0 -> NTC -> GND.
 // Recovered glass-encapsulated water-cooler sensor is not yet identified;
