@@ -36,26 +36,57 @@ jobs:
       - name: Install Arduino AVR core
         run: arduino-cli core install arduino:avr
 
-      - name: Install SD library from the checked-in archive
+      - name: Install SD and SdAvrBootloader from bundled ZIP sources
+        shell: bash
         run: |
           set -euo pipefail
-          test -s Library/SD-master.zip
-          test -s Library/SPI.zip
-          test -s Library/SdAvrBootloader-library.zip
-          unzip -tq Library/SD-master.zip
-          unzip -tq Library/SPI.zip
-          unzip -tq Library/SdAvrBootloader-library.zip
-          vendor_dir="$RUNNER_TEMP/sd-library"
-          mkdir -p "$vendor_dir" "$HOME/Arduino/libraries"
-          unzip -q Library/SD-master.zip -d "$vendor_dir"
-          properties="$(find "$vendor_dir" -name library.properties -print -quit)"
-          test -n "$properties"
-          sd_dir="$(dirname "$properties")"
-          test -f "$sd_dir/src/SD.h" -o -f "$sd_dir/SD.h"
-          rm -rf "$HOME/Arduino/libraries/SD"
-          cp -R "$sd_dir" "$HOME/Arduino/libraries/SD"
+          for archive in \
+            Library/SD-master.zip \
+            Library/SPI.zip \
+            Library/SdAvrBootloader-library.zip; do
+            test -s "$archive"
+            unzip -tq "$archive"
+          done
 
-      - name: Stage checked-in library archives in build artifact
+          stage="$RUNNER_TEMP/bundled-libraries"
+          libraries="$HOME/Arduino/libraries"
+          mkdir -p "$stage/sd" "$stage/bootloader" "$libraries"
+
+          # SD library source is taken from the checked-in SD-master.zip.
+          unzip -q Library/SD-master.zip -d "$stage/sd"
+          sd_properties="$(find "$stage/sd" -name library.properties -print -quit)"
+          if [[ -n "$sd_properties" ]]; then
+            sd_root="$(dirname "$sd_properties")"
+          else
+            sd_header="$(find "$stage/sd" -name SD.h -print -quit)"
+            test -n "$sd_header"
+            sd_root="$(dirname "$sd_header")"
+          fi
+          test -f "$sd_root/SD.h" -o -f "$sd_root/src/SD.h"
+          rm -rf "$libraries/SD"
+          cp -R "$sd_root" "$libraries/SD"
+
+          # SdAvrBootloader source and example are taken from the checked-in ZIP.
+          unzip -q Library/SdAvrBootloader-library.zip -d "$stage/bootloader"
+          boot_properties="$(find "$stage/bootloader" -name library.properties -print -quit)"
+          test -n "$boot_properties"
+          boot_root="$(dirname "$boot_properties")"
+          test -f "$boot_root/src/SdAvrBootloader.h"
+          test -d "$boot_root/examples/InstallSdBootloader"
+          test -f "$boot_root/src/SdAvrBootloader.cpp"
+          rm -rf "$libraries/SdAvrBootloader"
+          cp -R "$boot_root" "$libraries/SdAvrBootloader"
+
+          # SPI.zip is retained and validated as a supplied archive, but is
+          # deliberately NOT installed. SPI comes from the Arduino AVR core.
+          test -f "$HOME/Arduino/hardware/arduino/avr/libraries/SPI/src/SPI.h" || \
+            test -f "$HOME/.arduino15/packages/arduino/hardware/avr/"*/libraries/SPI/src/SPI.h
+
+          echo "Installed SD library from: $sd_root"
+          echo "Installed SdAvrBootloader library from: $boot_root"
+          echo "SPI source: Arduino AVR core (SPI.zip not installed)"
+
+      - name: Stage bundled ZIP archives in build artifact
         run: |
           set -euo pipefail
           mkdir -p build/library-dependencies
@@ -63,28 +94,24 @@ jobs:
           cp Library/SPI.zip build/library-dependencies/
           cp Library/SdAvrBootloader-library.zip build/library-dependencies/
 
-      - name: Install SdAvrBootloader library from canonical source
-        run: |
-          set -euo pipefail
-          test -f prototype/SdAvrBootloader/library.properties
-          mkdir -p "$HOME/Arduino/libraries"
-          cp -R prototype/SdAvrBootloader "$HOME/Arduino/libraries/SdAvrBootloader"
-
-      - name: Package SdAvrBootloader Arduino library
-        run: |
-          set -euo pipefail
-          mkdir -p build/library
-          cp -R prototype/SdAvrBootloader build/library/SdAvrBootloader
-          (cd build/library && zip -qr ../../build/SdAvrBootloader.zip SdAvrBootloader)
-
       - name: Compile firmware for Arduino Uno
         run: |
           mkdir -p build
           arduino-cli compile \
+            --libraries "$HOME/Arduino/libraries" \
             --fqbn arduino:avr:uno \
             --warnings all \
             --output-dir build \
             firmware/MiniRefrigeratorController
+
+      - name: Compile SdAvrBootloader ISP installer example from ZIP-installed library
+        run: |
+          arduino-cli compile \
+            --libraries "$HOME/Arduino/libraries" \
+            --fqbn arduino:avr:uno \
+            --warnings all \
+            --output-dir build/sdavrbootloader-example \
+            "$HOME/Arduino/libraries/SdAvrBootloader/examples/InstallSdBootloader"
 
       - name: Package Intel HEX firmware as a PUP1 SD image
         run: |
@@ -106,7 +133,6 @@ jobs:
             build/*.hex
             build/*.bin
             build/*.elf
-            build/SdAvrBootloader.zip
             build/library-dependencies/*.zip
           if-no-files-found: error
           retention-days: 30
