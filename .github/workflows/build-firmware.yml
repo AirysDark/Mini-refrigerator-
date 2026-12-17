@@ -6,6 +6,7 @@ on:
     paths:
       - "firmware/**"
       - "Library/**"
+      - "prototype/SdAvrBootloader/**"
       - ".github/workflows/build-firmware.yml"
   pull_request:
     paths:
