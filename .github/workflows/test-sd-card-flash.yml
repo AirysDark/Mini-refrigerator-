@@ -52,13 +52,26 @@ jobs:
             --warnings all \
             --output-dir build/led-test \
             prototype/SdAvrBootloaderTest/LEDFlashTest
+
           HEX_FILE="$(find build/led-test -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
+          ELF_FILE="$(find build/led-test -maxdepth 1 -type f -name '*.elf' -print -quit)"
+          AVR_OBJCOPY="$(find "$HOME/.arduino15/packages/arduino/tools/avr-gcc" -type f -name avr-objcopy -print -quit)"
+
           test -n "$HEX_FILE"
+          test -n "$ELF_FILE"
+          test -n "$AVR_OBJCOPY"
+
           cp "$HEX_FILE" build/FIRMWARE.HEX
+          "$AVR_OBJCOPY" -O binary "$ELF_FILE" build/FIRMWARE.BIN
+
           test -s build/FIRMWARE.HEX
+          test -s build/FIRMWARE.BIN
           grep -q '^:00000001FF' build/FIRMWARE.HEX
 
-      - name: Build FAT16 SD-card image and copy compiled firmware
+          echo "Firmware outputs:"
+          ls -lh build/FIRMWARE.HEX build/FIRMWARE.BIN
+
+      - name: Build FAT16 SD-card image and copy compiled HEX firmware
         run: |
           truncate -s 16M build/test-sd-card.img
           mkfs.vfat -F 16 build/test-sd-card.img
@@ -75,12 +88,13 @@ jobs:
             -o build/test_sd_image
           build/test_sd_image build/FIRMWARE-from-SD.HEX
 
-      - name: Upload SD-card image and compiled firmware
+      - name: Upload SD-card image and HEX/BIN firmware outputs
         uses: actions/upload-artifact@v4
         with:
           name: sd-card-led-flash-test
           path: |
             build/test-sd-card.img
             build/FIRMWARE.HEX
+            build/FIRMWARE.BIN
           if-no-files-found: error
           retention-days: 14
