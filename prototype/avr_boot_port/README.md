@@ -4,13 +4,13 @@ This directory contains an **isolated baseline build** of [zevero/avr_boot](http
 
 ## Build
 
-The GitHub Actions workflow `.github/workflows/build-avr-boot-port.yml` builds the baseline with AVR-GCC. To build locally on a system with `gcc-avr`, `avr-libc`, `binutils-avr`, and `make` installed:
+The GitHub Actions workflow `.github/workflows/build-avr-boot-port.yml` builds the baseline with AVR-GCC and checks that the generated Intel HEX data stays inside the configured boot address range. The first successful baseline run with AVR-GCC 14.3.0 reported 3,644 flash bytes, leaving about 452 bytes of the 4 KiB section before any safety hardening. This is only the baseline build; adding checks may exceed the section budget. To build locally on a system with `gcc-avr`, `avr-libc`, `binutils-avr`, and `make` installed:
 
 ```sh
 make -C prototype/avr_boot_port
 ```
 
-The proposed build settings are ATmega328P, 16 MHz, boot start byte address `0x7000`, SD CS on PORTD bit 4 (Arduino D4), and diagnostics disabled. The build output/map must be inspected to confirm that the complete bootloader fits in the selected 4 KiB section. A successful compiler exit alone does not establish correct fuse settings or hardware behavior.
+The proposed build settings are ATmega328P, 16 MHz, boot start byte address `0x7000`, SD CS on PORTD bit 4 (Arduino D4), and diagnostics disabled. The build output/map and HEX range check must be inspected to confirm that the complete bootloader fits in the selected 4 KiB section. A successful compiler exit alone does not establish correct fuse settings or hardware behavior.
 
 ## Contents and licensing
 
