@@ -1,0 +1,42 @@
+name: Build isolated avr_boot ATmega328P port
+
+on:
+  push:
+    branches: [main, prototype-bin-updater]
+    paths:
+      - "prototype/avr_boot_port/**"
+      - ".github/workflows/build-avr-boot-port.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "prototype/avr_boot_port/**"
+      - ".github/workflows/build-avr-boot-port.yml"
+  workflow_dispatch:
+
+jobs:
+  avr-gcc-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install AVR toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make gcc-avr binutils-avr avr-libc
+      - name: Build upstream baseline for ATmega328P
+        run: make -C prototype/avr_boot_port
+      - name: Verify boot HEX address range
+        run: python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex
+      - name: Report toolchain and image size
+        run: |
+          avr-gcc --version
+          avr-size --mcu=atmega328p prototype/avr_boot_port/avr_boot_atmega328p.elf
+          avr-objdump -h prototype/avr_boot_port/avr_boot_atmega328p.elf
+      - name: Upload baseline build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: avr-boot-atmega328p-baseline
+          path: |
+            prototype/avr_boot_port/avr_boot_atmega328p.elf
+            prototype/avr_boot_port/avr_boot_atmega328p.hex
+            prototype/avr_boot_port/avr_boot_atmega328p.map
+            prototype/avr_boot_port/upstream/*.lst

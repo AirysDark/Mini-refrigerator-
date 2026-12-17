@@ -1,57 +1,59 @@
 # SD AVR firmware updater — prototype
 
-**Status: experimental prototype, not a released or installable Arduino library.**
+**Status: experimental prototype; not ready to flash or install as a library.**
 
-This directory is where the SD-card updater is being developed and tested. Keep it here as prototype code until the parser, flash-writing implementation, boot-section layout, reset handoff, and recovery behavior have been verified. Do not publish or install it as a library yet.
+The prototype now has a raw-binary image path to reduce Intel HEX parsing overhead. It is still development code: the boot-section linker layout, fuses, startup handoff, code-size fit, and physical recovery behavior are not verified.
 
-## What exists
+## Current image format
 
-- `src/IntelHexParser.h/.cpp`: portable two-pass Intel HEX validation and programming orchestration.
-- `src/SdAvrBootloader.h/.cpp`: experimental SD/FAT adapter and ATmega328P flash writer.
-- `examples/SDUpdater/SDUpdater.ino`: guarded integration example.
-- `test/native/`: host-side parser tests.
+The SD adapter now opens `/FIRMWARE.BIN`. This is **not** a plain `avr-objcopy -O binary` file. It uses a 12-byte header followed by the contiguous application bytes:
 
-The source is organized into modules to make development and testing easier. That organization does **not** mean the code is library-ready.
+| Offset | Size | Meaning |
+|---|---:|---|
+| 0 | 4 | ASCII magic `PUP1` |
+| 4 | 4 | Payload length, unsigned little-endian |
+| 8 | 4 | IEEE CRC-32 of payload, unsigned little-endian |
+| 12 | length | Raw application payload, starting at flash address 0 |
 
-## Host tests
+The updater checks the magic, non-zero length, configured application limit, complete payload CRC-32, and absence of trailing bytes **before** calling the flash writer. It then rewinds and streams the payload to addresses starting at zero. This validates accidental corruption, not authenticity, and it does not make the update power-loss-safe.
 
-From the repository root:
+A plain raw BIN from `avr-objcopy` has no address metadata or CRC header and is therefore not directly accepted. The image packer/conversion step must produce the documented `PUP1` container. The CI workflow currently tests the HEX parser and produces HEX/BIN build artifacts; it does not yet package or flash the PUP1 image.
+
+## Target assumptions
+
+- Uno-compatible ATmega328P, 16 MHz, 32 KiB flash.
+- SD SPI: CS D4, SCK D13, MOSI D11, MISO D12.
+- D10 must be OUTPUT for SPI master mode.
+- Update button D3 to GND at reset/power-up.
+- Application limit `0x7000` assumes a 4 KiB boot section and must match BOOTSZ/BOOTRST fuses and linker layout.
+- The existing refrigerator controller uses D10 for turbo-fan control; startup handoff must account for this.
+
+## Proven implementation references
+
+Before expanding the custom updater, review [`REFERENCE_REVIEW.md`](./REFERENCE_REVIEW.md), which compares `zevero/avr_boot`, `2boots`, and Optiboot's application-callable `do_spm()` approach. The ATmega328P-specific port investigation is in [`AVR_BOOT_PORTING_PLAN.md`](./AVR_BOOT_PORTING_PLAN.md), and an isolated upstream source/build baseline now lives in [`../avr_boot_port/`](../avr_boot_port/). It identifies upstream gaps that must be fixed before use: no pre-flash image-size/CRC validation, no post-write read-back verification, and automatic retry on every reset while `FIRMWARE.BIN` remains on the card. The current Arduino `SD.h` adapter is not proven to fit the 4 KiB boot section. The current `PUP1` image format is custom and is not compatible with upstream `avr_boot`'s plain `FIRMWARE.BIN` format.
+
+## Tests
+
+Run portable host tests from repository root:
 
 ```sh
 sh prototype/SdAvrBootloader/test/native/run-tests.sh
 ```
 
-These tests use mock readers and writers. They do not require an Arduino or SD card, and they do not modify hardware. Passing them verifies only the tested parser behavior—not the hardware updater.
+Host tests use mock readers/writers and never program hardware. Passing tests do not validate AVR boot-section placement, flash programming, watchdog behavior, SD library size, or recovery.
 
-## Critical hardware restrictions
+## Critical restrictions
 
-**This is not a ready-to-flash bootloader. Do not flash it to a board.**
+**Do not flash this prototype to a board.** Defining `PUPII_BOOTLOADER_LINKED_IN_BOOT_SECTION` does not place code in the boot section. All routines needed during self-programming—including SD/SPI/FAT support, parser, flash writer, and relevant runtime code—must be correctly placed, and the complete image must fit in the selected boot section. The initial bootloader must be installed using ISP; keep ISP recovery available.
 
-The AVR adapter intentionally refuses to compile unless `PUPII_BOOTLOADER_LINKED_IN_BOOT_SECTION` is defined. Defining that macro alone does not place code in the boot section. A dedicated and verified build must place every routine needed during self-programming—including SD, SPI, FAT, parser, flash writer, and relevant runtime code—in the boot section. The code size may exceed the available boot section.
+## Remaining work
 
-The application limit `0x7000` assumes a 4 KiB boot section on a 32 KiB ATmega328P. The boot-section size, BOOTSZ/BOOTRST fuses, lock bits, linker placement, and final ELF/HEX layout must all agree for the exact target board. The ordinary Arduino Uno upload workflow is not a bootloader installer.
+- Add and test a PUP1 image packer in the build workflow.
+- Verify all firmware bytes originate from an application image built for the correct flash base and size.
+- Add image corruption, truncation, invalid-header, oversize, and trailing-data tests.
+- Verify sparse sections and erased gaps in the produced BIN representation.
+- Implement a verified reset/jump-to-application path and watchdog handling.
+- Build with the actual boot-section linker configuration and prove size/fuse agreement.
+- Test on the exact target board with ISP recovery and power-loss tests.
 
-The initial bootloader must be installed using ISP. A damaged bootloader may require ISP recovery.
-
-## SD image format
-
-The current prototype looks for `/FIRMWARE.HEX` on a FAT16/FAT32 SD card. Use an Intel HEX application image, not a raw `.bin` file. Data records must be ordered by ascending address, stay below the configured application limit, include a valid EOF record, and have no non-whitespace data after EOF. The parser validates the complete file before asking the writer to begin programming.
-
-## Work still required before library or hardware release
-
-- Define and review a boot-section linker configuration and build target.
-- Prove all bootloader code fits in the selected boot section.
-- Implement and verify safe reset/jump-to-application behavior, including watchdog handling.
-- Confirm flash page boundaries and behavior for sparse HEX records.
-- Add tests for malformed images, interrupted updates, and recovery cases.
-- Test on the exact ATmega328P board with ISP recovery available.
-- Verify behavior under power loss and SD-card read errors.
-- Only after these checks, decide whether to package the prototype as an Arduino library.
-
-Until those items are completed, treat this as development code only. The existing refrigerator controller firmware and its fan-control pins should remain independent of this prototype.
-
-## Automated SD-card simulation workflow
-
-The `.github/workflows/test-sd-card-flash.yml` workflow creates a small FAT16 disk image, copies a test `/FIRMWARE.HEX` onto it, extracts the file again, and runs it through the Intel HEX parser with a **mock flash writer**. The image and test HEX are uploaded as a short-lived Actions artifact for inspection.
-
-This checks the FAT image/file handoff and parser-to-writer flow in CI. It does **not** run the AVR SD library, program physical flash, or prove boot-section/linker/reset behavior. It is a simulation only.
+The HEX parser remains in the tree for independent testing and comparison. No physical MCU test is implied by CI.

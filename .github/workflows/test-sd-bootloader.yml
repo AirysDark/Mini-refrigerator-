@@ -2,7 +2,7 @@ name: Test SD AVR Bootloader Prototype
 
 on:
   push:
-    branches: [main, prototype-sd-bootloader]
+    branches: [main, prototype-sd-bootloader, prototype-bin-updater]
     paths:
       - "prototype/**"
       - ".github/workflows/test-sd-bootloader.yml"
