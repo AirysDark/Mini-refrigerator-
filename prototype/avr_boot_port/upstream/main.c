@@ -112,7 +112,7 @@ static uint8_t pagecmp(const DWORD fa, uint8_t buff[SPM_PAGESIZE])
 
 
 #define PUP1_HEADER_SIZE 12U
-#define PUP1_MAX_PAYLOAD ((DWORD)BOOT_ADR)
+#define PUP1_MAX_PAYLOAD 0x7000UL
 
 static uint32_t read_le32(const BYTE *p)
 {
@@ -150,14 +150,17 @@ static void updater_safe_halt(void)
 uint8_t doFlash(void)
 {
     BYTE header[PUP1_HEADER_SIZE];
-    DWORD payload_size;
-    DWORD remaining;
-    DWORD fa;
+    uint32_t raw_payload_size;
+    uint16_t payload_size;
+    uint16_t remaining;
+    uint16_t fa;
     UINT br;
     UINT chunk;
     uint32_t expected_crc;
     uint32_t crc;
+#if USE_LED
     uint8_t i;
+#endif
 
     if (Fatfs.fsize < PUP1_HEADER_SIZE) return 0;
     if (pf_lseek(0) != FR_OK) return 0;
@@ -165,10 +168,11 @@ uint8_t doFlash(void)
     if (header[0] != 'P' || header[1] != 'U' ||
         header[2] != 'P' || header[3] != '1') return 0;
 
-    payload_size = read_le32(&header[4]);
+    raw_payload_size = read_le32(&header[4]);
     expected_crc = read_le32(&header[8]);
-    if (payload_size == 0 || payload_size > PUP1_MAX_PAYLOAD) return 0;
-    if (Fatfs.fsize != (DWORD)PUP1_HEADER_SIZE + payload_size) return 0;
+    if (raw_payload_size == 0 || raw_payload_size > PUP1_MAX_PAYLOAD) return 0;
+    payload_size = (uint16_t)raw_payload_size;
+    if (Fatfs.fsize != (DWORD)PUP1_HEADER_SIZE + raw_payload_size) return 0;
 
     /* Pass 1: stream and validate every payload byte before touching Flash. */
     if (pf_lseek(PUP1_HEADER_SIZE) != FR_OK) return 0;
@@ -189,7 +193,7 @@ uint8_t doFlash(void)
     for (i = 0; i < 50; i++) { led_write_toggle(); _delay_ms(100); }
 #endif
     remaining = payload_size;
-    for (fa = 0; remaining != 0; fa += SPM_PAGESIZE) {
+    for (fa = 0; remaining != 0; fa = (uint16_t)(fa + SPM_PAGESIZE)) {
         memset(Buff, 0xFF, SPM_PAGESIZE);
         chunk = remaining > SPM_PAGESIZE ? SPM_PAGESIZE : (UINT)remaining;
         if (pf_read(Buff, chunk, &br) != FR_OK || br != chunk) updater_safe_halt();
