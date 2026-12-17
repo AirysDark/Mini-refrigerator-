@@ -11,8 +11,8 @@ constexpr char FIRMWARE_PATH[] = "/FIRMWARE.HEX";
 SdCardDiagnosticResult sdCardDiagnosticsBegin() {
   SdCardDiagnosticResult result = {false, false, 0};
 
-  // Keep the ATmega328P in SPI master mode. Hardware SPI pins on Uno:
-  // MOSI=D11, MISO=D12, SCK=D13; SD chip select is configured in Pins.cpp.
+  // Keep the ATmega328P in SPI master mode. SPI data/clock pins are fixed by
+  // the Uno hardware SPI peripheral; their assignments are documented in Pins.cpp.
   pinMode(Pins::SPI_MASTER_SELECT, OUTPUT);
   digitalWrite(Pins::SPI_MASTER_SELECT, HIGH);
   pinMode(Pins::SD_CHIP_SELECT, OUTPUT);
@@ -22,7 +22,12 @@ SdCardDiagnosticResult sdCardDiagnosticsBegin() {
   Serial.println(F("[SD TEST] Starting SD-card reader diagnostics"));
   Serial.print(F("[SD TEST] CS=D"));
   Serial.print(Pins::SD_CHIP_SELECT);
-  Serial.println(F(", MOSI=D11, MISO=D12, SCK=D13"));
+  Serial.print(F(", MOSI=D"));
+  Serial.print(Pins::SPI_MOSI);
+  Serial.print(F(", MISO=D"));
+  Serial.print(Pins::SPI_MISO);
+  Serial.print(F(", SCK=D"));
+  Serial.println(Pins::SPI_CLOCK);
 
   if (!SD.begin(Pins::SD_CHIP_SELECT)) {
     Serial.println(F("[SD TEST] ERROR: SD.begin failed."));
