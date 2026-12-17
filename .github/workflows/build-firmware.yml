@@ -36,6 +36,9 @@ jobs:
       - name: Install Arduino AVR core
         run: arduino-cli core install arduino:avr
 
+      - name: Install SD library dependency
+        run: arduino-cli lib install SD
+
       - name: Install SdAvrBootloader library from canonical source
         run: |
           set -euo pipefail

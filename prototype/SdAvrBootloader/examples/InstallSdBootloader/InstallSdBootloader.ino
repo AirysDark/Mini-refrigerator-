@@ -7,12 +7,24 @@
 static const uint8_t TARGET_RESET=10;
 static const uint16_t PAGE_BYTES=128, BOOT_START_WORD=0x3800; // byte address 0x7000
 static uint8_t xfer(uint8_t a,uint8_t b,uint8_t c,uint8_t d){SPI.transfer(a);SPI.transfer(b);SPI.transfer(c);return SPI.transfer(d);}
+// AVR ISP programming-enable response is returned during the third transfer.
+static uint8_t enableResponse(){SPI.transfer(0xAC);SPI.transfer(0x53);uint8_t echo=SPI.transfer(0x00);SPI.transfer(0x00);return echo;}
 static void warnUser(){
  Serial.println(F("\n!!! EXPERIMENTAL ISP PROGRAMMER !!!"));
  Serial.println(F("EXPERIMENTAL — Hardware validation still required. Do not flash the refrigerator controller until boot-section size, linker placement, fuses, and ISP recovery have been verified on a spare ATmega328P. Disconnect D9 and D10 from fan MOSFETs."));
  Serial.println(F("This operation erases flash and writes fuses. Use a spare chip and keep ISP recovery connected."));
 }
-static bool enterISP(){digitalWrite(TARGET_RESET,HIGH);delay(20);digitalWrite(TARGET_RESET,LOW);delay(30);for(uint8_t i=0;i<3;i++){if(xfer(0xAC,0x53,0,0)==0x53)return true;digitalWrite(TARGET_RESET,HIGH);delay(20);digitalWrite(TARGET_RESET,LOW);delay(30);}return false;}
+static bool enterISP(){
+ for(uint8_t i=0;i<3;i++){
+  digitalWrite(TARGET_RESET,HIGH);delay(20);
+  SPI.endTransaction();
+  digitalWrite(SCK,LOW);
+  SPI.beginTransaction(SPISettings(125000,MSBFIRST,SPI_MODE0));
+  digitalWrite(TARGET_RESET,LOW);delay(30);
+  if(enableResponse()==0x53)return true;
+ }
+ return false;
+}
 static uint8_t signature(uint8_t i){SPI.transfer(0x30);SPI.transfer(0);SPI.transfer(i);return SPI.transfer(0);}
 static uint8_t readLF(){return xfer(0x50,0,0,0);}
 static uint8_t readHF(){return xfer(0x58,0x08,0,0);}
@@ -39,13 +51,16 @@ static bool verifyImage(){for(uint16_t i=0;i<SD_BOOTLOADER_SIZE;i++){uint16_t a=
 void setup(){
  pinMode(TARGET_RESET,OUTPUT);digitalWrite(TARGET_RESET,HIGH);pinMode(SS,OUTPUT);digitalWrite(SS,HIGH);
  Serial.begin(115200);uint32_t t=millis();while(!Serial&&millis()-t<4000UL){}
- warnUser();Serial.print(F("Image size: "));Serial.println(SD_BOOTLOADER_SIZE);Serial.print(F("Image CRC32: 0x"));Serial.println(SD_BOOTLOADER_CRC32,HEX);
+ warnUser();
+ if(!SD_BOOTLOADER_IMAGE_VALID || SD_BOOTLOADER_SIZE==0 || SD_BOOTLOADER_SIZE>4096){Serial.println(F("ABORT: no validated generated boot image is embedded; target unchanged."));return;}
+ Serial.print(F("Image size: "));Serial.println(SD_BOOTLOADER_SIZE);Serial.print(F("Image CRC32: 0x"));Serial.println(SD_BOOTLOADER_CRC32,HEX);
  SPI.begin();SPI.beginTransaction(SPISettings(125000,MSBFIRST,SPI_MODE0));
  if(!enterISP()){Serial.println(F("ABORT: ISP enable failed; no erase/fuse writes."));SPI.endTransaction();return;}
  uint8_t a=signature(0),b=signature(1),c=signature(2);Serial.print(F("Signature: "));Serial.print(a,HEX);Serial.print(' ');Serial.print(b,HEX);Serial.print(' ');Serial.println(c,HEX);
  if(a!=0x1E||b!=0x95||c!=0x0F){Serial.println(F("ABORT: signature mismatch; target unchanged."));SPI.endTransaction();return;}
  if(!confirmFlash()){Serial.println(F("ABORT: exact confirmation absent; target unchanged."));SPI.endTransaction();return;}
  Serial.println(F("Confirmed. Erasing chip."));xfer(0xAC,0x80,0,0);delay(30);
+ if(!enterISP()){Serial.println(F("FATAL: failed to re-enter ISP after chip erase."));SPI.endTransaction();return;}
  writeFuse(0xA0,0xFF);writeFuse(0xA8,0xD8);writeFuse(0xA4,0xFD);
  uint8_t l=readLF(),h=readHF(),e=readEF();Serial.print(F("Fuse readback LF/HF/EF: "));Serial.print(l,HEX);Serial.print(' ');Serial.print(h,HEX);Serial.print(' ');Serial.println(e,HEX);
  if(l!=0xFF||h!=0xD8||e!=0xFD){Serial.println(F("FATAL: fuse mismatch; keep ISP connected for recovery."));SPI.endTransaction();return;}
