@@ -16,11 +16,21 @@
     progress{width:100%;height:16px;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#030712;padding:12px;border-radius:10px;min-height:80px;color:#a7f3d0}
     a{color:#7dd3fc}.status{font-weight:700}.small{font-size:.85rem}
     .button-link{display:block;text-align:center;box-sizing:border-box;border-radius:10px;padding:13px 16px;font-weight:700;font-size:1rem;background:#38bdf8;color:#082f49;text-decoration:none}
+    .tabs{display:flex;gap:8px;justify-content:flex-start;margin:18px 0 8px}
+    .tab-button{width:auto;min-width:145px;background:#1e293b;color:#cbd5e1;border:1px solid #475569;padding:11px 15px}
+    .tab-button[aria-selected="true"]{background:#38bdf8;color:#082f49;border-color:#38bdf8}
+    [hidden]{display:none!important}
+    @media(max-width:480px){.tab-button{min-width:0;flex:1}}
   </style>
 </head>
 <body><main class="wrap">
   <p class="muted">AIRYSDARK · MINI-REFRIGERATOR</p>
   <h1>Firmware flasher</h1>
+  <nav class="tabs" role="tablist" aria-label="Flasher mode">
+    <button type="button" class="tab-button" id="normal-tab-button" role="tab" aria-selected="true" aria-controls="normal-tab">Normal flasher</button>
+    <button type="button" class="tab-button" id="test-tab-button" role="tab" aria-selected="false" aria-controls="test-tab">Test flasher</button>
+  </nav>
+  <div id="normal-tab" role="tabpanel" aria-labelledby="normal-tab-button">
   <p>Flash the current Mini Refrigerator Controller firmware to the Keyestudio MAX KS0500 / KS0501 (ATmega328P, Arduino Uno-compatible) over USB.</p>
   <section class="panel">
     <h2>Before connecting</h2>
@@ -39,19 +49,35 @@
     <p class="muted small">After downloading, open Downloads, right-click the .ps1 file and choose <b>Run with PowerShell</b>. Approve the Windows administrator prompt. The script extracts its embedded driver package and asks Windows to install it. Browsers cannot install drivers silently, so you must run the script yourself.</p>
     <p><a href="https://github.com/AirysDark/Mini-refrigerator-/tree/main/Drivers">View the original driver ZIP in the repository</a></p>
   </section>
+  </div>
+  <div id="test-tab" role="tabpanel" aria-labelledby="test-tab-button" hidden>
   <section class="panel">
-    <h2>Prototype selector</h2>
-    <p>Select the firmware build to flash. The LED prototypes are SD-reader diagnostics, not the production controller.</p>
+    <h2>LED test firmware</h2>
+    <p>Choose the fast or slow diagnostic sketch. Both blink the external LED on D6 and check whether an SD card contains a file named <code>FIRMWARE.HEX</code>.</p>
     <label for="prototype-select">Firmware</label>
     <select id="prototype-select" style="display:block;width:100%;padding:12px;margin:10px 0 14px;border-radius:8px;background:#030712;color:#e5e7eb;border:1px solid #475569">
-      <option value="controller">Production refrigerator controller</option>
+      <option value="controller" hidden>Production refrigerator controller</option>
       <option value="fast">Prototype — fast LED flash</option>
       <option value="slow">Prototype — slow LED flash</option>
     </select>
     <p id="prototype-description" class="muted">Choose the firmware you want to flash.</p>
+    <p><a id="test-download" class="button-link" href="./prototype-fast.hex" download="prototype-fast.hex">Download selected test firmware (.hex)</a></p>
+    <p class="muted small">The downloaded HEX is the test sketch for an Arduino Uno / ATmega328P. Renaming it to <code>FIRMWARE.HEX</code> lets the diagnostic sketch detect the file only; it does not cause the sketch to flash it.</p>
   </section>
   <section class="panel">
-    <h2>Flash selected firmware</h2>
+    <h2>SD-card test instructions</h2>
+    <ol>
+      <li>Format a compatible microSD card as FAT16 or FAT32. A smaller card is generally easier for initial testing.</li>
+      <li>Copy the downloaded test HEX file to the card's root directory and rename the copy exactly <code>FIRMWARE.HEX</code>.</li>
+      <li>Wire the SD module to the Uno: <b>CS D4, MOSI D11, MISO D12, SCK D13, GND to GND</b>. Connect VCC only to the voltage supported by your specific module. Bare SD cards require 3.3 V logic and suitable level shifting.</li>
+      <li>Connect the external LED to <b>D6</b> using a 330 Ω–1 kΩ series resistor. See the <a href="https://github.com/AirysDark/Mini-refrigerator-/blob/main/prototype/SdAvrBootloaderTest/LEDFlashTest/README.md">LED test wiring notes</a>.</li>
+      <li>With the board connected over USB, use the flasher below to upload the fast or slow test sketch. Then open Arduino Serial Monitor at <b>115200 baud</b> and reset the board. Check the output for SD initialization and detection of <code>/FIRMWARE.HEX</code>.</li>
+    </ol>
+    <p class="warning"><b>Important:</b> this prototype is an SD-card <em>reader diagnostic</em>, not an SD-card bootloader. It checks whether the card and file can be read; it does <b>not</b> program the chip from the SD card. Direct SD firmware flashing requires a separate, verified bootloader in the ATmega328P boot section. That experimental bootloader is not yet validated, so use USB to flash firmware for now.</p>
+  </section>
+  </div>
+  <section class="panel" id="flash-panel">
+    <h2 id="flash-heading">Flash normal firmware over USB</h2>
     <p>Target: <b>Arduino Uno / ATmega328P · STK500v1 · 115200 baud</b></p>
     <p id="firmware-info" class="muted">Loading firmware file…</p>
     <button id="choose-port" disabled>Choose serial port</button>
@@ -110,7 +136,15 @@ async function loadSelectedFirmware() {
     slow: { file: './prototype-slow.hex', label: 'Slow LED prototype', detail: 'LED pattern: 1 second on, 1 second off.' }
   };
   const build = builds[selector.value];
+  if (!build) throw new Error('Choose a firmware build first.');
   activeFirmware = selector.value;
+  const download = document.querySelector('#test-download');
+  if (download && selector.value !== 'controller') {
+    download.href = build.file;
+    download.download = build.file.replace('./', '');
+    download.textContent = 'Download ' + build.label + ' (.hex)';
+  }
+  document.querySelector('#flash-heading').textContent = selector.value === 'controller' ? 'Flash normal firmware over USB' : 'Flash test firmware over USB';
   flashButton.disabled = true;
   firmwareInfo.textContent = 'Loading ' + build.label + '…';
   document.querySelector('#prototype-description').textContent = build.detail;
@@ -122,6 +156,26 @@ async function loadSelectedFirmware() {
   firmwareInfo.textContent = build.label + ' ready · ' + new Blob([hex]).size.toLocaleString() + ' bytes of HEX text';
   flashButton.disabled = !selectedPort;
 }
+function setFlasherTab(mode) {
+  const isTest = mode === 'test';
+  document.querySelector('#normal-tab').hidden = isTest;
+  document.querySelector('#test-tab').hidden = !isTest;
+  document.querySelector('#normal-tab-button').setAttribute('aria-selected', String(!isTest));
+  document.querySelector('#test-tab-button').setAttribute('aria-selected', String(isTest));
+  const selector = document.querySelector('#prototype-select');
+  if (isTest && selector.value === 'controller') selector.value = 'fast';
+  if (!isTest) selector.value = 'controller';
+  loadSelectedFirmware().then(() => {
+    status(isTest ? 'Test flasher ready. Choose a test build, then flash over USB.' : 'Normal flasher ready. Production controller selected.');
+  }).catch(error => {
+    hex = '';
+    flashButton.disabled = true;
+    firmwareInfo.textContent = error.message;
+    status('Cannot load selected firmware: ' + error.message);
+  });
+}
+document.querySelector('#normal-tab-button').addEventListener('click', () => setFlasherTab('normal'));
+document.querySelector('#test-tab-button').addEventListener('click', () => setFlasherTab('test'));
 document.querySelector('#prototype-select').addEventListener('change', async () => {
   try {
     await loadSelectedFirmware();
