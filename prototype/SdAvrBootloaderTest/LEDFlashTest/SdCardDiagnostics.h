@@ -10,7 +10,7 @@ struct SdCardDiagnosticResult {
 };
 
 // Checks the SD reader and /FIRMWARE.HEX, then prints details to USB serial.
-// Must run before the D13 LED pattern because D13 is also SPI SCK on Uno.
+// Run before the external LED pattern; D13 is the Uno's SPI clock during SD access.
 SdCardDiagnosticResult sdCardDiagnosticsBegin();
 
 #endif
