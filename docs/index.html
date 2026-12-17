@@ -143,7 +143,7 @@ choosePortButton.addEventListener('click', async () => {
     await transport.requestPort();
     selectedPort = true;
     portInfo.textContent = 'Serial port selected. You can now flash the firmware.';
-    flashButton.disabled = false;
+    flashButton.disabled = !hex;
     status('Serial port selected. Press “Flash firmware” when ready.');
   } catch (error) {
     selectedPort = false;
