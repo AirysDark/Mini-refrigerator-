@@ -40,11 +40,11 @@ Edit **`Config.cpp`**; the flash logic itself does not need to change.
 - `slowHalfPeriodMs`: each ON and OFF interval during slow flashing. `1000` means 1 second on + 1 second off.
 - `useExternalLed`: set `true` or `false` to enable/disable the D6 external LED.
 
-The default is 20 rapid flashes at 100 ms per half-cycle, then 1000 ms per half-cycle. Only the external LED is controlled by the pattern.
+The default is 20 rapid flashes at 100 ms per half-cycle, then 1000 ms per half-cycle. Only the external LED is controlled by the pattern. The error pattern indicates a card/file/container-structure problem; it does not prove the payload CRC is valid.
 
 ## Serial diagnostics
 
-Open Serial Monitor at **115200 baud**. At startup, the sketch attempts to initialize the SD card and open `/FIRMWARE.BIN` from the card's root directory. It reports card status and checks the 12-byte PUP1 header, payload length, and exact container size. The bootloader additionally validates CRC-32 before erasing Flash. Then the external LED flashes rapidly 20 times and slowly forever.
+Open Serial Monitor at **115200 baud**. At startup, the sketch attempts to initialize the SD card and open `/FIRMWARE.BIN` from the card's root directory. It reports card status and checks the 12-byte PUP1 header, payload length, and exact container size. The bootloader additionally validates CRC-32 before erasing Flash. If a structurally valid PUP1 file is found, the external LED flashes rapidly 20 times and then slowly forever. If the SD card cannot initialize, the file is missing, or the PUP1 header/length/size is invalid, the LED instead repeats three short flashes followed by a long pause.
 
 ## Source files
 
