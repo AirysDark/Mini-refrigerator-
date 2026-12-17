@@ -8,7 +8,7 @@ The GitHub Actions workflow .github/workflows/build-avr-boot-port.yml compiles t
 
 Commands: make -C prototype/avr_boot_port; python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex; python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v. Convert an application image with python3 prototype/avr_boot_port/hex_to_bin.py input.hex FIRMWARE.BIN; the output contains a 12-byte PUP1 header and CRC-32.
 
-Provisional build assumptions: ATmega328P, 16 MHz, boot start byte address 0x7000, SD CS on PORTD bit 4 (Arduino D4), diagnostics disabled. These are not confirmed physical board settings. The ELF/map and HEX range must agree with the actual fuses and MCU before installation.
+Provisional build assumptions: ATmega328P, 16 MHz, boot start byte address 0x7000, SD CS on PORTD bit 4 (Arduino D4), diagnostics disabled. The size-reduction branch tests FAT32-only Petit FatFs configuration; format the updater SD card as FAT32 if this configuration is retained. These are not confirmed physical board settings. The ELF/map and HEX range must agree with the actual fuses and MCU before installation.
 
 Historical raw-BIN builds measured 3,644 and 3,698 bytes before PUP1 CRC and seek support. The current PUP1 build must be measured by CI; it has not yet been confirmed to fit.
 
