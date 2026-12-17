@@ -1,10 +1,10 @@
 /*
   SD-card and firmware-update verification sketch for Arduino Uno / ATmega328P.
 
-  Startup checks the SD card reader and /FIRMWARE.HEX, reports details over
+  Startup checks the SD card reader and /FIRMWARE.BIN PUP1 container, reports details over
   USB serial at 115200 baud, then flashes only the external LED:
-    - 20 rapid flashes
-    - then slow flashes forever
+    - valid PUP1 structure: rapid flashes then slow flashes forever
+    - missing/invalid firmware: repeating three-flash error pattern
 
   Uno SD wiring:
     SD CS   -> D4
