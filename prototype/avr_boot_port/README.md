@@ -4,13 +4,13 @@ This directory contains an isolated port investigation of [zevero/avr_boot](http
 
 ## Build and checks
 
-The GitHub Actions workflow .github/workflows/build-avr-boot-port.yml compiles the baseline with AVR-GCC, enforces the 4 KiB size budget, and checks that Intel HEX data stays within the configured boot address range.
+The GitHub Actions workflow .github/workflows/build-avr-boot-port.yml compiles the baseline with AVR-GCC, enforces the 4 KiB size budget, checks the boot HEX address range, runs converter tests, compiles the refrigerator application for an Uno-compatible target, and packages its HEX as a raw FIRMWARE.BIN. The expanded workflow has not yet produced a verified run for the latest converter changes.
 
-Commands: make -C prototype/avr_boot_port; then python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex
+Commands: make -C prototype/avr_boot_port; python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex; python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v. Convert an application image with python3 prototype/avr_boot_port/hex_to_bin.py input.hex FIRMWARE.BIN.
 
 Provisional build assumptions: ATmega328P, 16 MHz, boot start byte address 0x7000, SD CS on PORTD bit 4 (Arduino D4), diagnostics disabled. These are not confirmed physical board settings. The ELF/map and HEX range must agree with the actual fuses and MCU before installation.
 
-The previous baseline reported 3,644 flash bytes. The new D3 startup gate, D10/D4 startup pin handling, and file-size guard change that binary size, so the current build result must be checked before claiming it fits.
+The baseline before hardening reported 3,644 flash bytes. The first passing build after adding the D3 gate, D10/D4 startup handling and file-size guard reported 3,698 bytes, with the HEX range check passing. The later converter and application-build workflow changes still need their own CI result.
 
 ## Changes in the hardening branch
 
@@ -23,7 +23,7 @@ These are initial safeguards, not a complete secure updater. The D10 software se
 
 ## Image format
 
-The upstream bootloader expects a plain contiguous raw root-level FIRMWARE.BIN. It does not accept the custom PUP1 container used by the separate native SdAvrBootloader prototype. The conversion process must ensure the BIN represents application bytes beginning at address zero and that all application data fits below 0x7000.
+The upstream bootloader expects a plain contiguous raw root-level FIRMWARE.BIN. It does not accept the custom PUP1 container used by the separate native SdAvrBootloader prototype. The hex_to_bin.py converter validates Intel HEX record checksums and EOF, requires the reset vector at address zero, rejects data outside 0x0000-0x6FFF and fills sparse address gaps with 0xFF. The resulting BIN length is limited to 28,672 bytes. These converter checks do not validate application semantics or provide an image CRC.
 
 ## Pin map known from the application README
 
