@@ -11,7 +11,7 @@
 
 #define	_USE_READ	1	/* Enable pf_read() function */
 #define	_USE_DIR	0	/* Enable pf_opendir() and pf_readdir() function */
-#define	_USE_LSEEK	1	/* Enable pf_lseek() function for PUP1 second pass */
+#define	_USE_LSEEK	0	/* Not needed: reopen file and read past PUP1 header */
 #define	_USE_WRITE	0	/* Enable pf_write() function */
 
 #define _FS_FAT12	0	/* Enable FAT12 */
