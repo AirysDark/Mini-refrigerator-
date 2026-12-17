@@ -47,7 +47,6 @@ jobs:
           test -d "$source_dir/examples/InstallSdBootloader"
           mkdir -p build/generated-library
           rm -f build/generated-library/SdAvrBootloader-library.zip
-          (cd prototype && zip -qr ../../unused.zip SdAvrBootloader) || true
           # Build the archive at the repository root, with a stable top-level folder.
           zip -qr build/generated-library/SdAvrBootloader-library.zip "$source_dir"
           unzip -tq build/generated-library/SdAvrBootloader-library.zip
