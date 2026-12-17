@@ -174,7 +174,7 @@ uint8_t doFlash(void)
     if (Fatfs.fsize != (DWORD)PUP1_HEADER_SIZE + raw_payload_size) return 0;
 
     /* Pass 1: stream and validate every payload byte before touching Flash. */
-    if (pf_lseek(PUP1_HEADER_SIZE) != FR_OK) return 0;
+    /* File position is already at byte 12 after reading the PUP1 header. */
     remaining = payload_size;
     crc = 0xFFFFFFFFUL;
     while (remaining != 0) {
