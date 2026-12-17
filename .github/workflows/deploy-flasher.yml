@@ -1,0 +1,62 @@
+name: Deploy firmware flasher to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "firmware/**"
+      - "docs/**"
+      - ".github/workflows/deploy-flasher.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Update Arduino package index
+        run: arduino-cli core update-index
+
+      - name: Install Arduino AVR core
+        run: arduino-cli core install arduino:avr
+
+      - name: Compile Uno firmware
+        run: |
+          mkdir -p build
+          arduino-cli compile \
+            --fqbn arduino:avr:uno \
+            --warnings all \
+            --output-dir build \
+            firmware/MiniRefrigeratorController
+          HEX_FILE="$(find build -maxdepth 1 -name '*.hex' -print -quit)"
+          test -n "$HEX_FILE"
+          cp "$HEX_FILE" docs/firmware.hex
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
