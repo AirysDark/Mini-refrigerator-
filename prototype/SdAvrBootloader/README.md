@@ -28,6 +28,10 @@ A plain raw BIN from `avr-objcopy` has no address metadata or CRC header and is 
 - Application limit `0x7000` assumes a 4 KiB boot section and must match BOOTSZ/BOOTRST fuses and linker layout.
 - The existing refrigerator controller uses D10 for turbo-fan control; startup handoff must account for this.
 
+## Proven implementation references
+
+Before expanding the custom updater, review [`REFERENCE_REVIEW.md`](./REFERENCE_REVIEW.md), which compares `zevero/avr_boot`, `2boots`, and Optiboot's application-callable `do_spm()` approach. The current Arduino `SD.h` adapter is not proven to fit the 4 KiB boot section. The current `PUP1` image format is custom and is not compatible with upstream `avr_boot`'s plain `FIRMWARE.BIN` format.
+
 ## Tests
 
 Run portable host tests from repository root:
