@@ -1,5 +1,7 @@
 # Mini Refrigerator Fan Controller
 
+🌐 **Firmware Flasher:** https://airysdark.github.io/Mini-refrigerator-/
+
 Arduino Uno-compatible firmware for the mini-fridge airflow arrangement. It uses one NTC temperature-reading implementation and independently controls the 12 V CPU fan and 5 V rear turbo fan.
 
 ## Current hardware arrangement
