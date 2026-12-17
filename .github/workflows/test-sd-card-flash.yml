@@ -6,13 +6,13 @@ on:
     paths:
       - "prototype/SdAvrBootloader/**"
       - "prototype/SdAvrBootloaderTest/**"
-      - "prototype/avr_boot_port/**"
+      - "prototype/SdAvrBootloader/**"
       - ".github/workflows/test-sd-card-flash.yml"
   pull_request:
     paths:
       - "prototype/SdAvrBootloader/**"
       - "prototype/SdAvrBootloaderTest/**"
-      - "prototype/avr_boot_port/**"
+      - "prototype/SdAvrBootloader/**"
       - ".github/workflows/test-sd-card-flash.yml"
   workflow_dispatch:
 
@@ -45,9 +45,9 @@ jobs:
 
       - name: Build and verify the ATmega328P SD bootloader
         run: |
-          make -C prototype/avr_boot_port
-          python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex
-          python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v
+          make -C prototype/SdAvrBootloader/bootloader/avr_boot_port
+          python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/check_boot_image.py prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.hex
+          python3 -m unittest discover -s prototype/SdAvrBootloader/bootloader/avr_boot_port -p 'test_hex_to_bin.py' -v
 
       - name: Run Intel HEX parser unit tests
         run: sh prototype/SdAvrBootloader/test/native/run-tests.sh
@@ -68,7 +68,7 @@ jobs:
           test -n "$ELF_FILE"
 
           cp "$HEX_FILE" build/FIRMWARE.HEX
-          python3 prototype/avr_boot_port/hex_to_bin.py build/FIRMWARE.HEX build/FIRMWARE.BIN
+          python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/hex_to_bin.py build/FIRMWARE.HEX build/FIRMWARE.BIN
 
           test -s build/FIRMWARE.HEX
           test -s build/FIRMWARE.BIN
