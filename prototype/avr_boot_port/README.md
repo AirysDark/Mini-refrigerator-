@@ -19,7 +19,7 @@ Historical raw-BIN builds measured 3,644 and 3,698 bytes before PUP1 CRC support
 - D4 is configured HIGH so the proposed active-low SD chip select is inactive before the application handoff.
 - After opening FIRMWARE.BIN, the code requires a valid PUP1 header, bounded payload size, exact container length and matching whole-payload CRC before entering the flash-write loop.
 
-These are initial safeguards, not a complete secure updater. The D10 software setting cannot protect the fan before main() executes; external biasing is still required. The size guard does not detect arbitrary corruption. PUP1 CRC validation and post-write read-back checks are implemented in the prototype source, but their actual 4 KiB fit and hardware behaviour must be confirmed by CI and bench tests. The upstream retry behaviour remains when the button is held and no usable file is found.
+These are initial safeguards, not a complete secure updater. The D10 software setting cannot protect the fan before main() executes; external biasing is still required. The size guard does not detect arbitrary corruption. PUP1 CRC validation and post-write read-back checks are implemented in the prototype source, but their actual 4 KiB fit and hardware behaviour must be confirmed by CI and bench tests. The updater now attempts the file check once, waits for D3 release, and boots a non-blank application if one exists. If Flash is blank, it halts with the active-high fan control held low.
 
 ## Image format
 
@@ -40,9 +40,19 @@ D3, D4 and D11-D13 are proposed updater pins, not physically verified. D13 is us
 - Petit FatFs source retains ChaN's copyright and license notices.
 - Keep upstream source and local changes distinguishable and preserve notices when modifying or redistributing.
 
+## ATmega328P fuse plan (verify against the exact MCU datasheet and programmer)
+
+For the provisional 16 MHz ATmega328P design with a 4 KiB boot section at byte address `0x7000`, the intended fuse bytes are:
+
+- High fuse `0xD8`: 4 KiB boot section and `BOOTRST` enabled.
+- Low fuse `0xFF`: external 16 MHz crystal/resonator clock selection.
+- Extended fuse `0xFD`: 2.7 V brown-out detection.
+
+These values are not written by the HEX image and must be programmed separately via ISP. Read the fuses back after programming. Confirm clock hardware and supply voltage before using these settings; a wrong clock fuse can make the MCU appear unresponsive, and brown-out detection does not replace a properly regulated supply. Do not run ISP fuse/programming commands against the refrigerator controller during initial validation.
+
 ## Required before hardware testing
 
-1. Confirm exact MCU, board, clock, wiring, fuse values, and application size.
+1. Confirm exact MCU, board, clock, wiring, fuse values, and application size; read back `lfuse=0xFF`, `hfuse=0xD8`, `efuse=0xFD` on a spare ATmega328P.
 2. Confirm an ISP programmer and a tested recovery path.
 3. Confirm the PUP1 full-image CRC check rejects corrupt images before the first Flash modification.
 4. Confirm post-write read-back verification and safe failure behaviour on a spare MCU.

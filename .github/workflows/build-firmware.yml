@@ -51,12 +51,12 @@ jobs:
             --output-dir build \
             firmware/MiniRefrigeratorController
 
-      - name: Convert Intel HEX firmware to raw binary
+      - name: Package Intel HEX firmware as a PUP1 SD image
         run: |
           HEX_FILE="$(find build -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
           test -n "$HEX_FILE"
           BIN_FILE="${HEX_FILE%.hex}.bin"
-          avr-objcopy -I ihex -O binary "$HEX_FILE" "$BIN_FILE"
+          python3 prototype/avr_boot_port/hex_to_bin.py "$HEX_FILE" "$BIN_FILE"
           test -s "$HEX_FILE"
           test -s "$BIN_FILE"
           echo "HEX artifact: $HEX_FILE"

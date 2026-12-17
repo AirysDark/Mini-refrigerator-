@@ -6,11 +6,13 @@ on:
     paths:
       - "prototype/SdAvrBootloader/**"
       - "prototype/SdAvrBootloaderTest/**"
+      - "prototype/avr_boot_port/**"
       - ".github/workflows/test-sd-card-flash.yml"
   pull_request:
     paths:
       - "prototype/SdAvrBootloader/**"
       - "prototype/SdAvrBootloaderTest/**"
+      - "prototype/avr_boot_port/**"
       - ".github/workflows/test-sd-card-flash.yml"
   workflow_dispatch:
 
@@ -28,7 +30,7 @@ jobs:
       - name: Install FAT image tools and C++ compiler
         run: |
           sudo apt-get update
-          sudo apt-get install -y dosfstools mtools g++
+          sudo apt-get install -y dosfstools mtools g++ make gcc-avr binutils-avr avr-libc
 
       - name: Install Arduino CLI and AVR core
         uses: arduino/setup-arduino-cli@v2
@@ -40,6 +42,12 @@ jobs:
 
       - name: Install SD library
         run: arduino-cli lib install SD
+
+      - name: Build and verify the ATmega328P SD bootloader
+        run: |
+          make -C prototype/avr_boot_port
+          python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex
+          python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v
 
       - name: Run Intel HEX parser unit tests
         run: sh prototype/SdAvrBootloader/test/native/run-tests.sh
@@ -55,14 +63,12 @@ jobs:
 
           HEX_FILE="$(find build/led-test -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
           ELF_FILE="$(find build/led-test -maxdepth 1 -type f -name '*.elf' -print -quit)"
-          AVR_OBJCOPY="$(find "$HOME/.arduino15/packages/arduino/tools/avr-gcc" -type f -name avr-objcopy -print -quit)"
 
           test -n "$HEX_FILE"
           test -n "$ELF_FILE"
-          test -n "$AVR_OBJCOPY"
 
           cp "$HEX_FILE" build/FIRMWARE.HEX
-          "$AVR_OBJCOPY" -O binary "$ELF_FILE" build/FIRMWARE.BIN
+          python3 prototype/avr_boot_port/hex_to_bin.py build/FIRMWARE.HEX build/FIRMWARE.BIN
 
           test -s build/FIRMWARE.HEX
           test -s build/FIRMWARE.BIN
@@ -71,14 +77,30 @@ jobs:
           echo "Firmware outputs:"
           ls -lh build/FIRMWARE.HEX build/FIRMWARE.BIN
 
-      - name: Build FAT16 SD-card image and copy compiled HEX firmware
+      - name: Build FAT16 SD-card image and copy the PUP1 BIN plus HEX test input
         run: |
           truncate -s 16M build/test-sd-card.img
           mkfs.vfat -F 16 build/test-sd-card.img
+          mcopy -i build/test-sd-card.img build/FIRMWARE.BIN ::/FIRMWARE.BIN
           mcopy -i build/test-sd-card.img build/FIRMWARE.HEX ::/FIRMWARE.HEX
           mdir -i build/test-sd-card.img ::
+          mcopy -i build/test-sd-card.img ::/FIRMWARE.BIN build/FIRMWARE-from-SD.BIN
           mcopy -i build/test-sd-card.img ::/FIRMWARE.HEX build/FIRMWARE-from-SD.HEX
+          cmp build/FIRMWARE.BIN build/FIRMWARE-from-SD.BIN
           cmp build/FIRMWARE.HEX build/FIRMWARE-from-SD.HEX
+          python3 - <<'PY'
+          import pathlib, struct, zlib
+          image = pathlib.Path("build/FIRMWARE-from-SD.BIN").read_bytes()
+          if len(image) < 12 or image[:4] != b"PUP1":
+              raise SystemExit("invalid PUP1 header")
+          size, crc = struct.unpack("<II", image[4:12])
+          payload = image[12:]
+          if not size or size > 0x7000 or len(payload) != size:
+              raise SystemExit("invalid PUP1 payload length")
+          if zlib.crc32(payload) != crc:
+              raise SystemExit("invalid PUP1 CRC-32")
+          print(f"Validated PUP1 image: {size} payload bytes")
+          PY
 
       - name: Validate compiled LED HEX with mock flash writer
         run: |

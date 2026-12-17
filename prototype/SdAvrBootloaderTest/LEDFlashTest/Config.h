@@ -2,6 +2,11 @@
 #define LED_FLASH_TEST_CONFIG_H
 
 #include <Arduino.h>
+#include <stdint.h>
+
+// PUP1 SD-updater container limits used by the reader diagnostic.
+constexpr uint8_t SD_PUP1_HEADER_SIZE = 12;
+constexpr uint32_t SD_PUP1_MAX_PAYLOAD_SIZE = 0x7000UL;
 
 struct LedFlashConfig {
   uint8_t rapidFlashCount;
