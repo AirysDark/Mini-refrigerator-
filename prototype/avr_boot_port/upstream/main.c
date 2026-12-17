@@ -114,6 +114,10 @@ static uint8_t pagecmp(const DWORD fa, uint8_t buff[SPM_PAGESIZE])
 #define PUP1_HEADER_SIZE 12U
 #define PUP1_MAX_PAYLOAD 0x7000UL
 
+/* Reserve the final two EEPROM bytes for an application-valid marker. */
+#define APP_VALID_EE_ADDR ((uint16_t *)(E2END - 1U))
+#define APP_VALID_MAGIC   0xA55AU
+
 static uint32_t read_le32(const BYTE *p)
 {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
@@ -190,6 +194,11 @@ uint8_t doFlash(void)
        This avoids linking Petit FatFs's larger cluster-walking seek routine. */
     if (pf_open(filename) != FR_OK) return 0;
     if (pf_read(header, PUP1_HEADER_SIZE, &br) != FR_OK || br != PUP1_HEADER_SIZE) return 0;
+
+    /* Mark the app invalid before any Flash page can be erased. */
+    eeprom_busy_wait();
+    eeprom_update_word(APP_VALID_EE_ADDR, 0xFFFFU);
+    eeprom_busy_wait();
 #if USE_LED
     for (i = 0; i < 50; i++) { led_write_toggle(); _delay_ms(100); }
 #endif
@@ -211,6 +220,10 @@ uint8_t doFlash(void)
         }
         remaining -= chunk;
     }
+    /* Commit validity only after every required page has been verified. */
+    eeprom_busy_wait();
+    eeprom_update_word(APP_VALID_EE_ADDR, APP_VALID_MAGIC);
+    eeprom_busy_wait();
     return 1;
 }
 
@@ -319,7 +332,8 @@ int main (void)
         PORTD |= _BV(PORTD3);
         _delay_us(50);
         if (PIND & _BV(PIND3)) {
-          if (pgm_read_word(0) != 0xFFFF) {
+          if (eeprom_read_word(APP_VALID_EE_ADDR) == APP_VALID_MAGIC &&
+              pgm_read_word(0) != 0xFFFF) {
             ((void(*)(void))0)();
           }
           updater_safe_halt();
@@ -341,7 +355,8 @@ int main (void)
           _delay_ms(10);
         }
 
-        if (pgm_read_word(0) != 0xFFFF) {
+        if (eeprom_read_word(APP_VALID_EE_ADDR) == APP_VALID_MAGIC &&
+            pgm_read_word(0) != 0xFFFF) {
           ((void(*)(void))0)();
         }
         updater_safe_halt();
