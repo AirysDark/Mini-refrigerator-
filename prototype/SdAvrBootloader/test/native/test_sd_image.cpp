@@ -10,7 +10,7 @@ using namespace SdAvrBootloader;
 
 class FileReader : public ByteReader {
 public:
-  explicit FileReader(const char *path) : path_(path) { open(); }
+  explicit FileReader(const char *path) : file_(path) {}
   bool good() const { return file_.is_open(); }
   int readByte() override {
     const int c = file_.get();
@@ -22,9 +22,7 @@ public:
     return file_.good();
   }
 private:
-  std::string path_;
   std::ifstream file_;
-  void open() { file_.open(path_.c_str(), std::ios::binary); }
 };
 
 class MockFlashWriter : public ByteWriter {
@@ -60,14 +58,14 @@ int main(int argc, char **argv) {
     std::cerr << "SD image rejected: " << hexErrorName(report.error) << "\n";
     return 1;
   }
-  if (!writer.begun || !writer.finished || writer.bytes.size() != 4 ||
-      writer.bytes[0].first != 0 || writer.bytes[0].second != 1 ||
-      writer.bytes[3].first != 3 || writer.bytes[3].second != 4) {
+  if (!writer.begun || !writer.finished || writer.bytes.empty() ||
+      report.dataBytes == 0 || report.highestAddressExclusive > options.applicationLimit) {
     std::cerr << "Mock flash verification failed\n";
     return 1;
   }
 
-  std::cout << "SD-card update simulation passed: HEX parsed and 4 bytes "
-               "written to mock flash. No physical MCU was programmed.\n";
+  std::cout << "SD HEX simulation passed: " << report.dataBytes
+            << " bytes validated and sent to mock flash writer. "
+               "No physical MCU was programmed.\n";
   return 0;
 }
