@@ -5,7 +5,7 @@
 #include <SD.h>
 
 namespace {
-constexpr char FIRMWARE_PATH[] = "/FIRMWARE.HEX";
+constexpr char FIRMWARE_PATH[] = "/FIRMWARE.BIN";
 }
 
 SdCardDiagnosticResult sdCardDiagnosticsBegin() {
@@ -40,20 +40,42 @@ SdCardDiagnosticResult sdCardDiagnosticsBegin() {
 
   File firmware = SD.open(FIRMWARE_PATH, FILE_READ);
   if (!firmware) {
-    Serial.println(F("[SD TEST] ERROR: /FIRMWARE.HEX not found."));
-    Serial.println(F("[SD TEST] Put the application HEX in the SD root folder."));
+    Serial.println(F("[SD TEST] ERROR: /FIRMWARE.BIN not found."));
+    Serial.println(F("[SD TEST] Put a PUP1-wrapped FIRMWARE.BIN in the SD root."));
+    return result;
+  }
+
+  result.firmwareBytes = firmware.size();
+  uint8_t header[SD_PUP1_HEADER_SIZE];
+  if (result.firmwareBytes < SD_PUP1_HEADER_SIZE ||
+      firmware.read(header, SD_PUP1_HEADER_SIZE) != SD_PUP1_HEADER_SIZE) {
+    Serial.println(F("[SD TEST] ERROR: PUP1 header missing or truncated."));
+    firmware.close();
+    return result;
+  }
+  const uint32_t payloadLength =
+      (uint32_t)header[4] | ((uint32_t)header[5] << 8) |
+      ((uint32_t)header[6] << 16) | ((uint32_t)header[7] << 24);
+  const uint32_t expectedFileSize = (uint32_t)SD_PUP1_HEADER_SIZE + payloadLength;
+  const bool validMagic = header[0] == 'P' && header[1] == 'U' &&
+                          header[2] == 'P' && header[3] == '1';
+  const bool validLength = payloadLength > 0 &&
+                           payloadLength <= SD_PUP1_MAX_PAYLOAD_SIZE;
+  const bool validFileSize = expectedFileSize == result.firmwareBytes;
+  if (!validMagic || !validLength || !validFileSize) {
+    Serial.println(F("[SD TEST] ERROR: invalid PUP1 magic, payload length, or file size."));
+    Serial.print(F("[SD TEST] payload bytes="));
+    Serial.print(payloadLength);
+    Serial.print(F(", file bytes="));
+    Serial.println(result.firmwareBytes);
+    firmware.close();
     return result;
   }
 
   result.firmwareFound = true;
-  result.firmwareBytes = firmware.size();
-  Serial.print(F("[SD TEST] /FIRMWARE.HEX found; bytes="));
-  Serial.println(result.firmwareBytes);
-
-  if (result.firmwareBytes == 0) {
-    Serial.println(F("[SD TEST] WARNING: firmware file is empty."));
-  }
-
+  Serial.print(F("[SD TEST] Valid PUP1 /FIRMWARE.BIN; payload bytes="));
+  Serial.println(payloadLength);
+  Serial.println(F("[SD TEST] CRC-32 is checked by the bootloader, not this diagnostic."));
   firmware.close();
   Serial.println(F("[SD TEST] Diagnostics complete."));
   Serial.println(F("[SD TEST] LED pattern starts now."));
