@@ -26,8 +26,8 @@
 
 void setup() {
   Serial.begin(115200);
-  sdCardDiagnosticsBegin();
-  ledFlashPatternBegin();
+  const SdCardDiagnosticResult diagnostic = sdCardDiagnosticsBegin();
+  ledFlashPatternBegin(diagnostic.firmwareFound);
 }
 
 void loop() {
