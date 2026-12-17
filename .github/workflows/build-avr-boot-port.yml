@@ -2,7 +2,7 @@ name: Build isolated avr_boot ATmega328P port
 
 on:
   push:
-    branches: [main, prototype-bin-updater, prototype-bin-updater-hardening, prototype-pup1-crc-verification]
+    branches: [main, prototype-bin-updater, prototype-bin-updater-hardening, prototype-pup1-crc-verification, fix/pup1-bootloader-size]
     paths:
       - "prototype/avr_boot_port/**"
       - "firmware/**"
