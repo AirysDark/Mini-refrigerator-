@@ -24,11 +24,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y make gcc-avr binutils-avr avr-libc
-      - name: Build upstream baseline for ATmega328P
+      - name: Build PUP1-hardened bootloader for ATmega328P
         run: make -C prototype/avr_boot_port
       - name: Verify boot HEX address range
         run: python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex
-      - name: Test application HEX-to-BIN converter
+      - name: Test application HEX-to-PUP1 converter
         run: python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v
       - name: Set up Arduino CLI
         uses: arduino/setup-arduino-cli@v2
@@ -52,7 +52,7 @@ jobs:
           avr-gcc --version
           avr-size --mcu=atmega328p prototype/avr_boot_port/avr_boot_atmega328p.elf
           avr-objdump -h prototype/avr_boot_port/avr_boot_atmega328p.elf
-          stat -c 'Application BIN bytes: %s' build/sd-update/FIRMWARE.BIN
+          stat -c 'PUP1 firmware container bytes: %s' build/sd-update/FIRMWARE.BIN
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
