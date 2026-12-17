@@ -42,16 +42,21 @@ The controller application must be compiled and measured against the reduced `0x
 
 The upstream repository contains a BSD-2-Clause license for its own code, and Petit FatFs source carries separate ChaN copyright/license notices. If source files are vendored or modified, preserve the relevant notices in the source and include both license texts/attributions as required. This plan itself does not copy upstream implementation source into the repository.
 
+## Implementation progress
+
+An isolated source baseline has now been added at [`../avr_boot_port/`](../avr_boot_port/), with a Makefile configured for ATmega328P, 16 MHz, boot address `0x7000`, and SD CS D4. Upstream source files and license notices are retained in its `upstream/` directory. A dedicated GitHub Actions workflow attempts to compile and report the baseline size/map. This is a baseline build target, not a hardened updater.
+
 ## Next implementation sequence
 
-1. Create an isolated AVR-GCC build target configured for ATmega328P, 16 MHz, boot address `0x7000`, and CS D4.
-2. Build the unmodified upstream baseline and record exact compiler versions, section sizes, map, and disassembly.
-3. Add a preflight file-size check and define a validation strategy that completes before any flash erase.
+1. Confirm the CI build result and inspect the actual ELF/map/HEX ranges and exact bootloader size.
+2. Add fail-closed file-size validation before any flash modification.
+3. Define a full-image integrity strategy that completes before the first erase and fits within 4 KiB.
 4. Add read-back verification and a defined success/retry behavior.
-5. Add a repeatable conversion/packaging step for the chosen image format and verify that the generated image starts at address zero and cannot cross `0x7000`.
-6. Run host/image tests and CI builds; then test on a spare ATmega328P with ISP recovery and controlled power interruption.
-7. Only after these pass, consider integrating it with the refrigerator controller and preserving the existing USB/serial update path.
+5. Add reset/jump safety, watchdog handling, and the optional D3 hold-to-update behavior without conflicting with D10 turbo-fan control.
+6. Verify the generated application BIN starts at address zero, handles sparse sections/gaps correctly, and cannot cross `0x7000`.
+7. Run host/image tests and CI builds; then test on a spare ATmega328P with ISP recovery and controlled power-interruption tests.
+8. Only after these pass, consider integrating it with the refrigerator controller while preserving the existing USB/serial update path.
 
 ## Current status
 
-This is a source-based porting assessment, not a completed bootloader port. No upstream source has been imported, no AVR-GCC build has been verified, and no physical board has been programmed. Do not flash the current prototype.
+This is an isolated upstream baseline and source-based port investigation, not a completed or hardened bootloader. The AVR-GCC build result is not yet confirmed, the upstream safety gaps remain, and no physical board has been programmed. Do not flash this baseline or the current custom prototype.
