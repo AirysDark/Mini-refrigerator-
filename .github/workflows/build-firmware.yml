@@ -12,6 +12,7 @@ on:
     paths:
       - "firmware/**"
       - "Library/**"
+      - "prototype/SdAvrBootloader/**"
       - ".github/workflows/build-firmware.yml"
   workflow_dispatch:
 
