@@ -1,10 +1,10 @@
 # SD AVR firmware updater — prototype
 
-**Status: experimental prototype; not ready to flash or install as a library.**
+**Status: experimental Arduino library source; not approved for installation as a hardware bootloader.** The source is packaged in Arduino library layout, but its boot-section image and hardware recovery path still require independent verification.
 
 The prototype now has a raw-binary image path to reduce Intel HEX parsing overhead. It is still development code: the boot-section linker layout, fuses, startup handoff, code-size fit, and physical recovery behavior are not verified.
 
-## Current image format
+## Arduino library packaging\n\nThe canonical Arduino library source is this directory: `src/`, `examples/`, `library.properties`, and `test/`. Install it by copying `prototype/SdAvrBootloader/` into your Arduino `libraries/SdAvrBootloader/` directory, or use the ZIP artifact produced by the build workflow. The library API is `SdAvrBootloader::updateFromSd()`; it must only be linked into a purpose-built boot-section image with the required linker layout and fuses. A standard Arduino sketch build is not safe.\n\n## Current image format
 
 The SD adapter now opens `/FIRMWARE.BIN`. This is **not** a plain `avr-objcopy -O binary` file. It uses a 12-byte header followed by the contiguous application bytes:
 
