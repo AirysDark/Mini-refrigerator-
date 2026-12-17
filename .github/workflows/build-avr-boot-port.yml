@@ -27,7 +27,7 @@ jobs:
       - name: Report toolchain and image size
         run: |
           avr-gcc --version
-          avr-size -C --mcu=atmega328p prototype/avr_boot_port/avr_boot_atmega328p.elf
+          avr-size --mcu=atmega328p prototype/avr_boot_port/avr_boot_atmega328p.elf
           avr-objdump -h prototype/avr_boot_port/avr_boot_atmega328p.elf
       - name: Upload baseline build artifacts
         uses: actions/upload-artifact@v4
