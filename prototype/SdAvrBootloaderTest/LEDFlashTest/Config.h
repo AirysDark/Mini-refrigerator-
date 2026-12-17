@@ -7,12 +7,11 @@ struct LedFlashConfig {
   uint8_t rapidFlashCount;
   unsigned long rapidHalfPeriodMs;
   unsigned long slowHalfPeriodMs;
-  bool useOnboardLed;
   bool useExternalLed;
 };
 
 // Runtime-readable defaults are defined in Config.cpp.
-// Change those values to tune the test without editing the flash logic.
+// Change those values to tune the external LED without editing flash logic.
 const LedFlashConfig& ledFlashConfig();
 
 #endif
