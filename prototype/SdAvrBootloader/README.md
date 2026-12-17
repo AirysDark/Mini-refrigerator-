@@ -49,3 +49,9 @@ The current prototype looks for `/FIRMWARE.HEX` on a FAT16/FAT32 SD card. Use an
 - Only after these checks, decide whether to package the prototype as an Arduino library.
 
 Until those items are completed, treat this as development code only. The existing refrigerator controller firmware and its fan-control pins should remain independent of this prototype.
+
+## Automated SD-card simulation workflow
+
+The `.github/workflows/test-sd-card-flash.yml` workflow creates a small FAT16 disk image, copies a test `/FIRMWARE.HEX` onto it, extracts the file again, and runs it through the Intel HEX parser with a **mock flash writer**. The image and test HEX are uploaded as a short-lived Actions artifact for inspection.
+
+This checks the FAT image/file handoff and parser-to-writer flow in CI. It does **not** run the AVR SD library, program physical flash, or prove boot-section/linker/reset behavior. It is a simulation only.
