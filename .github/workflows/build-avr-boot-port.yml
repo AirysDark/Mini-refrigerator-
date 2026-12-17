@@ -4,13 +4,13 @@ on:
   push:
     branches: [main, prototype-bin-updater, prototype-bin-updater-hardening, prototype-pup1-crc-verification, fix/pup1-bootloader-size]
     paths:
-      - "prototype/avr_boot_port/**"
+      - "prototype/SdAvrBootloader/**"
       - "firmware/**"
       - ".github/workflows/build-avr-boot-port.yml"
   pull_request:
     branches: [main]
     paths:
-      - "prototype/avr_boot_port/**"
+      - "prototype/SdAvrBootloader/**"
       - "firmware/**"
       - ".github/workflows/build-avr-boot-port.yml"
   workflow_dispatch:
@@ -25,11 +25,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y make gcc-avr binutils-avr avr-libc
       - name: Build PUP1-hardened bootloader for ATmega328P
-        run: make -C prototype/avr_boot_port
+        run: make -C prototype/SdAvrBootloader/bootloader/avr_boot_port
       - name: Verify boot HEX address range
-        run: python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex
+        run: python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/check_boot_image.py prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.hex
       - name: Test application HEX-to-PUP1 converter
-        run: python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v
+        run: python3 -m unittest discover -s prototype/SdAvrBootloader/bootloader/avr_boot_port -p 'test_hex_to_bin.py' -v
       - name: Set up Arduino CLI
         uses: arduino/setup-arduino-cli@v2
       - name: Install Arduino AVR core
@@ -45,22 +45,22 @@ jobs:
           arduino-cli compile --fqbn arduino:avr:uno --output-dir "$build_dir" firmware/MiniRefrigeratorController
           hex_file="$(find "$build_dir" -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
           test -n "$hex_file"
-          python3 prototype/avr_boot_port/hex_to_bin.py "$hex_file" "$build_dir/FIRMWARE.BIN"
+          python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/hex_to_bin.py "$hex_file" "$build_dir/FIRMWARE.BIN"
           cp "$hex_file" "$build_dir/MiniRefrigeratorController.hex"
       - name: Report toolchain and image size
         run: |
           avr-gcc --version
-          avr-size --mcu=atmega328p prototype/avr_boot_port/avr_boot_atmega328p.elf
-          avr-objdump -h prototype/avr_boot_port/avr_boot_atmega328p.elf
+          avr-size --mcu=atmega328p prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.elf
+          avr-objdump -h prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.elf
           stat -c 'PUP1 firmware container bytes: %s' build/sd-update/FIRMWARE.BIN
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: refrigerator-sd-update-build
           path: |
-            prototype/avr_boot_port/avr_boot_atmega328p.elf
-            prototype/avr_boot_port/avr_boot_atmega328p.hex
-            prototype/avr_boot_port/avr_boot_atmega328p.map
-            prototype/avr_boot_port/upstream/*.lst
+            prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.elf
+            prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.hex
+            prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.map
+            prototype/SdAvrBootloader/bootloader/avr_boot_port/upstream/*.lst
             build/sd-update/FIRMWARE.BIN
             build/sd-update/MiniRefrigeratorController.hex

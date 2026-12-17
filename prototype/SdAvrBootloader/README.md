@@ -34,7 +34,7 @@ A plain raw BIN from `avr-objcopy` has no address metadata or CRC header and is 
 
 ## Proven implementation references
 
-Before expanding the custom updater, review [`REFERENCE_REVIEW.md`](./REFERENCE_REVIEW.md), which compares `zevero/avr_boot`, `2boots`, and Optiboot's application-callable `do_spm()` approach. The ATmega328P-specific port investigation is in [`AVR_BOOT_PORTING_PLAN.md`](./AVR_BOOT_PORTING_PLAN.md), and an isolated upstream source/build baseline now lives in [`../avr_boot_port/`](../avr_boot_port/). It identifies upstream gaps that must be fixed before use: no pre-flash image-size/CRC validation, no post-write read-back verification, and automatic retry on every reset while `FIRMWARE.BIN` remains on the card. The current Arduino `SD.h` adapter is not proven to fit the 4 KiB boot section. The current `PUP1` image format is custom and is not compatible with upstream `avr_boot`'s plain `FIRMWARE.BIN` format.
+Before expanding the custom updater, review [`REFERENCE_REVIEW.md`](./REFERENCE_REVIEW.md), which compares `zevero/avr_boot`, `2boots`, and Optiboot's application-callable `do_spm()` approach. The ATmega328P-specific port investigation is in [`AVR_BOOT_PORTING_PLAN.md`](./AVR_BOOT_PORTING_PLAN.md), and an isolated upstream source/build baseline now lives in [`./bootloader/avr_boot_port/`](./bootloader/avr_boot_port/). It identifies upstream gaps that must be fixed before use: no pre-flash image-size/CRC validation, no post-write read-back verification, and automatic retry on every reset while `FIRMWARE.BIN` remains on the card. The current Arduino `SD.h` adapter is not proven to fit the 4 KiB boot section. The current `PUP1` image format is custom and is not compatible with upstream `avr_boot`'s plain `FIRMWARE.BIN` format.
 
 ## Tests
 
@@ -61,3 +61,16 @@ Host tests use mock readers/writers and never program hardware. Passing tests do
 - Test on the exact target board with ISP recovery and power-loss tests.
 
 The HEX parser remains in the tree for independent testing and comparison. No physical MCU test is implied by CI.
+
+
+## Embedded AVR bootloader port
+
+The dedicated ATmega328P bootloader port, its upstream sources and retained licence notices, AVR-GCC Makefile, PUP1 HEX-to-BIN converter, boot-image range checker, and converter tests are now consolidated under `bootloader/avr_boot_port/`. Build from the repository root with:
+
+```sh
+make -C prototype/SdAvrBootloader/bootloader/avr_boot_port
+python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/check_boot_image.py prototype/SdAvrBootloader/bootloader/avr_boot_port/avr_boot_atmega328p.hex
+python3 -m unittest discover -s prototype/SdAvrBootloader/bootloader/avr_boot_port -p 'test_hex_to_bin.py' -v
+```
+
+This is a packaging and source-layout consolidation, not hardware certification. Do not flash the prototype until the workflow passes and boot-section layout, fuses, power-interruption behavior, and recovery on a spare MCU have been validated.

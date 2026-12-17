@@ -64,7 +64,7 @@ jobs:
           test -n "$hex_file"
           grep -q '^:00000001FF' "$hex_file"
           cp "$hex_file" "build/prototype-fast.hex"
-          python3 prototype/avr_boot_port/hex_to_bin.py "build/prototype-fast.hex" "build/prototype-fast.bin"
+          python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/hex_to_bin.py "build/prototype-fast.hex" "build/prototype-fast.bin"
           test -s "build/prototype-fast.hex"
           test -s "build/prototype-fast.bin"
           ls -lh "build/prototype-fast.hex" "build/prototype-fast.bin"
