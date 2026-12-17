@@ -15,7 +15,7 @@ SdCardDiagnosticResult sdCardDiagnosticsBegin() {
   // Keep the ATmega328P in SPI master mode. SPI data/clock pins are fixed by
   // the Uno hardware SPI peripheral; their assignments are documented in Pins.cpp.
   pinMode(Pins::SPI_MASTER_SELECT, OUTPUT);
-  digitalWrite(Pins::SPI_MASTER_SELECT, HIGH);
+  digitalWrite(Pins::SPI_MASTER_SELECT, LOW);
   pinMode(Pins::SD_CHIP_SELECT, OUTPUT);
   digitalWrite(Pins::SD_CHIP_SELECT, HIGH);
 
