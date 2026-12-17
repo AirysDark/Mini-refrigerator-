@@ -6,11 +6,13 @@ on:
     paths:
       - "firmware/**"
       - "Library/**"
+      - "prototype/SdAvrBootloader/**"
       - ".github/workflows/build-firmware.yml"
   pull_request:
     paths:
       - "firmware/**"
       - "Library/**"
+      - "prototype/SdAvrBootloader/**"
       - ".github/workflows/build-firmware.yml"
   workflow_dispatch:
 
@@ -34,13 +36,19 @@ jobs:
       - name: Install Arduino AVR core
         run: arduino-cli core install arduino:avr
 
-      - name: Install SdAvrBootloader library package
+      - name: Install SdAvrBootloader library from canonical source
         run: |
-          test -f Library/SdAvrBootloader.zip
+          set -euo pipefail
+          test -f prototype/SdAvrBootloader/library.properties
           mkdir -p "$HOME/Arduino/libraries"
-          unzip -o Library/SdAvrBootloader.zip -d "$RUNNER_TEMP/sd-avr-library"
-          test -f "$RUNNER_TEMP/sd-avr-library/SdAvrBootloader/library.properties"
-          cp -R "$RUNNER_TEMP/sd-avr-library/SdAvrBootloader" "$HOME/Arduino/libraries/SdAvrBootloader"
+          cp -R prototype/SdAvrBootloader "$HOME/Arduino/libraries/SdAvrBootloader"
+
+      - name: Package SdAvrBootloader Arduino library
+        run: |
+          set -euo pipefail
+          mkdir -p build/library
+          cp -R prototype/SdAvrBootloader build/library/SdAvrBootloader
+          (cd build/library && zip -qr ../../build/SdAvrBootloader.zip SdAvrBootloader)
 
       - name: Compile firmware for Arduino Uno
         run: |
@@ -71,5 +79,6 @@ jobs:
             build/*.hex
             build/*.bin
             build/*.elf
+            build/SdAvrBootloader.zip
           if-no-files-found: error
           retention-days: 30

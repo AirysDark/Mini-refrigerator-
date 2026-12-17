@@ -1,8 +1,12 @@
 # SD AVR firmware updater — prototype
 
-**Status: experimental prototype; not ready to flash or install as a library.**
+**Status: experimental Arduino library source; not approved for installation as a hardware bootloader.** The source is packaged in Arduino library layout, but its boot-section image and hardware recovery path still require independent verification.
 
 The prototype now has a raw-binary image path to reduce Intel HEX parsing overhead. It is still development code: the boot-section linker layout, fuses, startup handoff, code-size fit, and physical recovery behavior are not verified.
+
+## Arduino library packaging
+
+The canonical Arduino library source is this directory: `src/`, `examples/`, `library.properties`, and `test/`. Install it by copying `prototype/SdAvrBootloader/` into your Arduino `libraries/SdAvrBootloader/` directory, or use the ZIP artifact produced by the build workflow. The library API is `SdAvrBootloader::updateFromSd()`; it must only be linked into a purpose-built boot-section image with the required linker layout and fuses. A standard Arduino sketch build is not safe.
 
 ## Current image format
 
@@ -17,7 +21,7 @@ The SD adapter now opens `/FIRMWARE.BIN`. This is **not** a plain `avr-objcopy -
 
 The updater checks the magic, non-zero length, configured application limit, complete payload CRC-32, and absence of trailing bytes **before** calling the flash writer. It then rewinds and streams the payload to addresses starting at zero. This validates accidental corruption, not authenticity, and it does not make the update power-loss-safe.
 
-A plain raw BIN from `avr-objcopy` has no address metadata or CRC header and is therefore not directly accepted. The image packer/conversion step must produce the documented `PUP1` container. The CI workflow currently tests the HEX parser and produces HEX/BIN build artifacts; it does not yet package or flash the PUP1 image.
+A plain raw BIN from `avr-objcopy` has no address metadata or CRC header and is therefore not directly accepted. The image packer/conversion step must produce the documented `PUP1` container. The build workflow packages the Arduino library as a ZIP and creates PUP1-wrapped application BIN artifacts from the controller HEX. CI packaging does not program hardware.
 
 ## Target assumptions
 
