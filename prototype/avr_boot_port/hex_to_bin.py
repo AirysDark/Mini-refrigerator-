@@ -92,6 +92,18 @@ def parse_ihex(path: Path) -> bytes:
     return bytes(image)
 
 
+
+def build_pup1(input_hex: Path, output_bin: Path) -> bytes:
+    """Build a PUP1 image and return the complete container bytes."""
+    payload = parse_ihex(input_hex)
+    if not 0 < len(payload) <= APP_LIMIT:
+        raise ValueError(f"payload size must be in 1..{APP_LIMIT} bytes")
+    crc = zlib.crc32(payload) & 0xFFFFFFFF
+    image = PUP1_HEADER.pack(PUP1_MAGIC, len(payload), crc) + payload
+    output_bin.write_bytes(image)
+    return image
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input_hex", type=Path)
