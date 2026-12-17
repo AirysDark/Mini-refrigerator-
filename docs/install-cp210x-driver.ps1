@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
-# Install the official Silicon Labs CP210x Universal Windows Driver.
-# This script requires administrator approval and downloads directly from Silicon Labs.
+# Install the CP210x driver ZIP stored in this repository's Drivers folder.
+# This script requires administrator approval before Windows installs the driver.
 
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 $isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -14,13 +14,13 @@ if (-not $isAdmin) {
 }
 
 try {
-    $downloadUrl = 'https://www.silabs.com/documents/public/software/CP210x_Universal_Windows_Driver.zip'
+    $downloadUrl = 'https://raw.githubusercontent.com/AirysDark/Mini-refrigerator-/main/Drivers/CP210x_Universal_Windows_Driver.zip'
     $workDir = Join-Path $env:TEMP 'MiniRefrigerator-CP210x-Driver'
     $zipPath = Join-Path $workDir 'CP210x_Universal_Windows_Driver.zip'
     $extractDir = Join-Path $workDir 'driver'
 
     New-Item -ItemType Directory -Path $workDir -Force | Out-Null
-    Write-Host 'Downloading the official Silicon Labs driver...'
+    Write-Host 'Downloading the repository's CP210x driver ZIP...'
     Invoke-WebRequest -Uri $downloadUrl -OutFile $zipPath -UseBasicParsing
 
     if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force }
