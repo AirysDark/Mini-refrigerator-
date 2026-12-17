@@ -15,6 +15,7 @@
     button:disabled{opacity:.45;cursor:not-allowed}.warning{border-left:4px solid #f59e0b;padding-left:12px}
     progress{width:100%;height:16px;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#030712;padding:12px;border-radius:10px;min-height:80px;color:#a7f3d0}
     a{color:#7dd3fc}.status{font-weight:700}.small{font-size:.85rem}
+    .button-link{display:block;text-align:center;box-sizing:border-box;border-radius:10px;padding:13px 16px;font-weight:700;font-size:1rem;background:#38bdf8;color:#082f49;text-decoration:none}
   </style>
 </head>
 <body><main class="wrap">
@@ -30,6 +31,13 @@
       <li>Power the fans and heater separately as designed. USB flashing is not a test of the power circuitry.</li>
     </ul>
     <p class="warning"><b>Important:</b> Flashing replaces the program currently on the board. This firmware assumes a 10 kΩ NTC at 25 °C and beta 3950; those sensor values are not yet verified. Check the wiring and MOSFET driver circuits before running the controller.</p>
+  </section>
+  <section class="panel">
+    <h2>Windows USB driver</h2>
+    <p>If Windows does not recognise the board's CP210x USB-to-serial chip, use this helper to download and install the official Silicon Labs driver.</p>
+    <p><a class="button-link" href="./install-cp210x-driver.ps1" download="install-cp210x-driver.ps1">Download driver installer helper</a></p>
+    <p class="muted small">After downloading, open your Downloads folder, right-click the .ps1 file and choose <b>Run with PowerShell</b>. Approve the Windows administrator prompt. The script downloads the driver ZIP directly from Silicon Labs and asks Windows to install it. You must start the script yourself; browsers cannot install device drivers silently.</p>
+    <p><a href="https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads">Official Silicon Labs driver page</a></p>
   </section>
   <section class="panel">
     <h2>Flash controller</h2>
