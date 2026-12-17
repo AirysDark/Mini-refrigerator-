@@ -49,7 +49,7 @@ The AVR Makefile size-check recipe now escapes shell variable references as `$fl
 4. Physical availability and wiring of D3, D4 and D11-D13.
 5. Confirmation that losing USB serial bootloader uploads is acceptable only after the SD updater is validated; retain the existing USB flasher in the meantime.
 6. Compile the actual refrigerator application and prove it fits below `0x7000` with the selected layout.
-7. Run the new converter unit tests and expanded workflow; verify the generated FIRMWARE.BIN artifact is no larger than 28,672 bytes.
+7. The new converter tests and expanded CI workflow passed; the generated FIRMWARE.BIN was 6,118 bytes, below the 28,672-byte ceiling.
 8. Test first on a spare MCU with known-good ISP recovery, including missing/corrupt/oversize image cases and interrupted power.
 
 ## No hardware-ready claim
