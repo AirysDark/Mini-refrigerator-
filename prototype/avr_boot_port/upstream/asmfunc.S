@@ -164,17 +164,26 @@ rcv_spi:
 .func xmit_spi
 xmit_spi:
 	ldi	r25, 8
-1:	sbrc	r24, 7		; DI = Bit to sent
-	sbi	PORT_DI		; 
-	sbrs	r24, 7		; 
-	cbi	PORT_DI		; /
-	lsl	r24		; Get DO from MMC
-	sbic	PIN_DO		; 
-	inc	r24		; /
-	sbi	PORT_CK		; A positive pulse to SCLK
-	cbi	PORT_CK		; /
-	dec	r25		; Repeat 8 times
-	brne	1b		; /
+1:
+	sbrc	r24, 7
+	sbi	PORT_DI
+	sbrs	r24, 7
+	cbi	PORT_DI
+	lsl	r24
+	sbic	PIN_DO
+	inc	r24
+	; Eight DEC/BRNE iterations take about 1.44 us at 16 MHz.
+	; Roughly 330 kHz SCLK, suitable for SD card initialization.
+	ldi	r19, 8
+2:	dec	r19
+	brne	2b
+	sbi	PORT_CK
+	ldi	r19, 8
+3:	dec	r19
+	brne	3b
+	cbi	PORT_CK
+	dec	r25
+	brne	1b
 	ret
 .endfunc
 
@@ -192,28 +201,24 @@ xmit_spi:
 .global flash_erase
 .func flash_erase
 flash_erase:
-
+	in	r18, _SFR_IO_ADDR(SREG)
+	cli
 	movw	ZL, r22
 #if FLASHEND >= 0x10000
 	out	_SFR_IO_ADDR(RAMPZ), r24
 #endif
-
-	; Initiate erase operation
+	; Interrupts remain disabled throughout the SPM erase sequence.
 	ldi	r24, 0b00000011
 	sts	_SFR_MEM_ADDR(SPMCSR), r24
 	spm
-
-	; Wait for end of erase operation
 1:	lds	r24, _SFR_MEM_ADDR(SPMCSR)
 	sbrc	r24, 0
 	rjmp	1b
-
-	; Re-enable read access to the flash
 	ldi	r24, 0b00010001
 	sts	_SFR_MEM_ADDR(SPMCSR), r24
 	spm
-
-9:	ret
+	out	_SFR_IO_ADDR(SREG), r18
+	ret
 .endfunc
 
 
@@ -226,14 +231,14 @@ flash_erase:
 .global flash_write
 .func flash_write
 flash_write:
+	in	r18, _SFR_IO_ADDR(SREG)
+	cli
 	push	r0
 	push	r1
-
 #if FLASHEND >= 0x10000
 	out	_SFR_IO_ADDR(RAMPZ), r24
 #endif
-
-	; Fill page buffer
+	; Fill page buffer.
 	movw	ZL, r22
 	movw	XL, r20
 	ldi	r25, lo8(SPM_PAGESIZE/2)
@@ -245,24 +250,19 @@ flash_write:
 	adiw	ZL, 2
 	dec	r25
 	brne	1b
-
-	; Initiate write operation
+	; Initiate page write.
 	movw	ZL, r22
 	ldi	r24, 0b00000101
 	sts	_SFR_MEM_ADDR(SPMCSR), r24
 	spm
-
-	; Wait for end of write operation
 2:	lds	r24, _SFR_MEM_ADDR(SPMCSR)
 	sbrc	r24, 0
 	rjmp	2b
-
-	; Re-enable read access to the flash
 	ldi	r24, 0b00010001
 	sts	_SFR_MEM_ADDR(SPMCSR), r24
 	spm
-
-9:	pop	r1
+	pop	r1
 	pop	r0
+	out	_SFR_IO_ADDR(SREG), r18
 	ret
 .endfunc
