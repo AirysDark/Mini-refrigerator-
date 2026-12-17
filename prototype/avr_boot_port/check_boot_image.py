@@ -50,6 +50,16 @@ def parse_hex(path: Path) -> list[int]:
             if count != 2:
                 raise ValueError(f"line {line_number}: malformed extended segment address")
             upper = ((data[0] << 8) | data[1]) << 4
+        elif kind == 0x03:
+            if count != 4:
+                raise ValueError(f"line {line_number}: malformed start segment address")
+            # Execution-start metadata does not contribute to the flashed address range.
+            pass
+        elif kind == 0x05:
+            if count != 4:
+                raise ValueError(f"line {line_number}: malformed start linear address")
+            # Execution-start metadata does not contribute to the flashed address range.
+            pass
         else:
             raise ValueError(f"line {line_number}: unsupported record type 0x{kind:02x}")
 
