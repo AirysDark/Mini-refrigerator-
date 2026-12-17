@@ -10,7 +10,7 @@ The GitHub Actions workflow `.github/workflows/build-avr-boot-port.yml` builds t
 make -C prototype/avr_boot_port
 ```
 
-The proposed build settings are ATmega328P, 16 MHz, boot start byte address `0x7000`, SD CS on PORTD bit 4 (Arduino D4), and diagnostics disabled. The build output/map and HEX range check must be inspected to confirm that the complete bootloader fits in the selected 4 KiB section. A successful compiler exit alone does not establish correct fuse settings or hardware behavior.
+The proposed build settings are ATmega328P, 16 MHz, boot start byte address `0x7000`, SD CS on PORTD bit 4 (Arduino D4), and diagnostics disabled. The range checker can also be run directly with `python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex`; it validates Intel HEX checksums and ensures data records stay inside `0x7000–0x7FFF`. The build output/map and HEX range check must be inspected to confirm that the complete bootloader fits in the selected 4 KiB section. A successful compiler exit alone does not establish correct fuse settings or hardware behavior.
 
 ## Contents and licensing
 
