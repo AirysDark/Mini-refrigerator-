@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - "firmware/**"
+      - "Library/**"
       - ".github/workflows/build-firmware.yml"
   pull_request:
     paths:
       - "firmware/**"
+      - "Library/**"
       - ".github/workflows/build-firmware.yml"
   workflow_dispatch:
 
@@ -17,7 +19,7 @@ permissions:
 
 jobs:
   build:
-    name: Compile Arduino firmware
+    name: Compile Arduino firmware and package HEX/BIN
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -32,6 +34,14 @@ jobs:
       - name: Install Arduino AVR core
         run: arduino-cli core install arduino:avr
 
+      - name: Install SdAvrBootloader library package
+        run: |
+          test -f Library/SdAvrBootloader.zip
+          mkdir -p "$HOME/Arduino/libraries"
+          unzip -o Library/SdAvrBootloader.zip -d "$RUNNER_TEMP/sd-avr-library"
+          test -f "$RUNNER_TEMP/sd-avr-library/SdAvrBootloader/library.properties"
+          cp -R "$RUNNER_TEMP/sd-avr-library/SdAvrBootloader" "$HOME/Arduino/libraries/SdAvrBootloader"
+
       - name: Compile firmware for Arduino Uno
         run: |
           mkdir -p build
@@ -41,12 +51,25 @@ jobs:
             --output-dir build \
             firmware/MiniRefrigeratorController
 
-      - name: Upload compiled firmware
+      - name: Convert Intel HEX firmware to raw binary
+        run: |
+          HEX_FILE="$(find build -maxdepth 1 -type f -name '*.hex' ! -name '*.with_bootloader.hex' -print -quit)"
+          test -n "$HEX_FILE"
+          BIN_FILE="${HEX_FILE%.hex}.bin"
+          avr-objcopy -I ihex -O binary "$HEX_FILE" "$BIN_FILE"
+          test -s "$HEX_FILE"
+          test -s "$BIN_FILE"
+          echo "HEX artifact: $HEX_FILE"
+          echo "BIN artifact: $BIN_FILE"
+          ls -lh "$HEX_FILE" "$BIN_FILE"
+
+      - name: Upload compiled firmware artifacts
         uses: actions/upload-artifact@v4
         with:
           name: mini-refrigerator-firmware-uno
           path: |
             build/*.hex
+            build/*.bin
             build/*.elf
           if-no-files-found: error
           retention-days: 30
