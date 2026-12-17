@@ -1,11 +1,10 @@
 #include "SdCardDiagnostics.h"
 
+#include "Pins.h"
 #include <SPI.h>
 #include <SD.h>
 
 namespace {
-constexpr uint8_t SD_CS_PIN = 4;
-constexpr uint8_t SPI_MASTER_PIN = 10;
 constexpr char FIRMWARE_PATH[] = "/FIRMWARE.HEX";
 }
 
@@ -13,17 +12,19 @@ SdCardDiagnosticResult sdCardDiagnosticsBegin() {
   SdCardDiagnosticResult result = {false, false, 0};
 
   // Keep the ATmega328P in SPI master mode. Hardware SPI pins on Uno:
-  // MOSI=D11, MISO=D12, SCK=D13; SD chip select is D4.
-  pinMode(SPI_MASTER_PIN, OUTPUT);
-  digitalWrite(SPI_MASTER_PIN, HIGH);
-  pinMode(SD_CS_PIN, OUTPUT);
-  digitalWrite(SD_CS_PIN, HIGH);
+  // MOSI=D11, MISO=D12, SCK=D13; SD chip select is configured in Pins.cpp.
+  pinMode(Pins::SPI_MASTER_SELECT, OUTPUT);
+  digitalWrite(Pins::SPI_MASTER_SELECT, HIGH);
+  pinMode(Pins::SD_CHIP_SELECT, OUTPUT);
+  digitalWrite(Pins::SD_CHIP_SELECT, HIGH);
 
   Serial.println();
   Serial.println(F("[SD TEST] Starting SD-card reader diagnostics"));
-  Serial.println(F("[SD TEST] CS=D4, MOSI=D11, MISO=D12, SCK=D13"));
+  Serial.print(F("[SD TEST] CS=D"));
+  Serial.print(Pins::SD_CHIP_SELECT);
+  Serial.println(F(", MOSI=D11, MISO=D12, SCK=D13"));
 
-  if (!SD.begin(SD_CS_PIN)) {
+  if (!SD.begin(Pins::SD_CHIP_SELECT)) {
     Serial.println(F("[SD TEST] ERROR: SD.begin failed."));
     Serial.println(F("[SD TEST] Check wiring, card format, and module power."));
     return result;
