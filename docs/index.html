@@ -53,7 +53,7 @@
   <div id="test-tab" role="tabpanel" aria-labelledby="test-tab-button" hidden>
   <section class="panel">
     <h2>LED test firmware</h2>
-    <p>Choose the fast or slow diagnostic sketch. Both blink the external LED on D6 and check whether an SD card contains a file named <code>FIRMWARE.HEX</code>.</p>
+    <p>Choose the fast or slow diagnostic sketch. Both blink the external LED on D6 and check whether an SD card contains a file named <code>FIRMWARE.BIN</code>. The USB flasher still uses Intel HEX internally.</p>
     <label for="prototype-select">Firmware</label>
     <select id="prototype-select" style="display:block;width:100%;padding:12px;margin:10px 0 14px;border-radius:8px;background:#030712;color:#e5e7eb;border:1px solid #475569">
       <option value="controller" hidden>Production refrigerator controller</option>
@@ -61,19 +61,19 @@
       <option value="slow">Prototype — slow LED flash</option>
     </select>
     <p id="prototype-description" class="muted">Choose the firmware you want to flash.</p>
-    <p><a id="test-download" class="button-link" href="./prototype-fast.hex" download="prototype-fast.hex">Download the opposite test firmware (.hex)</a></p>
-    <p class="muted small">The downloaded HEX is the test sketch for an Arduino Uno / ATmega328P. Renaming it to <code>FIRMWARE.HEX</code> lets the diagnostic sketch detect the file only; it does not cause the sketch to flash it.</p>
+    <p><a id="test-download" class="button-link" href="./prototype-fast.bin" download="FIRMWARE.BIN">Download opposite test image (.bin)</a></p>
+    <p class="muted small">The downloaded BIN is a raw application image for the experimental SD bootloader. Save it at the SD card root as <code>FIRMWARE.BIN</code>. This experimental bootloader is not yet hardware-validated; do not use it on your controller until validation is complete.</p>
   </section>
   <section class="panel">
     <h2>SD-card test instructions</h2>
     <ol>
       <li>Format a compatible microSD card as FAT16 or FAT32. A smaller card is generally easier for initial testing.</li>
-      <li>Copy the downloaded test HEX file to the card's root directory and rename the copy exactly <code>FIRMWARE.HEX</code>.</li>
+      <li>Copy the downloaded test BIN file to the card's root directory and name it exactly <code>FIRMWARE.BIN</code>.</li>
       <li>Wire the SD module to the Uno: <b>CS D4, MOSI D11, MISO D12, SCK D13, GND to GND</b>. Connect VCC only to the voltage supported by your specific module. Bare SD cards require 3.3 V logic and suitable level shifting.</li>
       <li>Connect the external LED to <b>D6</b> using a 330 Ω–1 kΩ series resistor. See the <a href="https://github.com/AirysDark/Mini-refrigerator-/blob/main/prototype/SdAvrBootloaderTest/LEDFlashTest/README.md">LED test wiring notes</a>.</li>
-      <li>With the board connected over USB, use the flasher below to upload the fast or slow test sketch. Then open Arduino Serial Monitor at <b>115200 baud</b> and reset the board. Check the output for SD initialization and detection of <code>/FIRMWARE.HEX</code>.</li>
+      <li>With the board connected over USB, use the flasher below to upload the fast or slow test sketch. Then open Arduino Serial Monitor at <b>115200 baud</b> and reset the board. The current LED diagnostic sketch checks for <code>/FIRMWARE.HEX</code>; it has not yet been updated to verify the BIN bootloader path.</li>
     </ol>
-    <p class="warning"><b>Important:</b> this prototype is an SD-card <em>reader diagnostic</em>, not an SD-card bootloader. It checks whether the card and file can be read; it does <b>not</b> program the chip from the SD card. Direct SD firmware flashing requires a separate, verified bootloader in the ATmega328P boot section. That experimental bootloader is not yet validated, so use USB to flash firmware for now.</p>
+    <p class="warning"><b>Important:</b> the LED sketch remains an SD-card <em>reader diagnostic</em> and does not flash firmware. The separate experimental bootloader expects a raw <code>FIRMWARE.BIN</code> image, but has not been validated on physical hardware. Do not rely on SD flashing yet; use USB for normal firmware updates.</p>
   </section>
   </div>
   <section class="panel" id="flash-panel">
@@ -143,9 +143,9 @@ async function loadSelectedFirmware() {
     // Offer the opposite speed as the download: fast selected -> download slow,
     // slow selected -> download fast.
     const opposite = selector.value === 'fast' ? builds.slow : builds.fast;
-    download.href = opposite.file;
-    download.download = opposite.file.replace('./', '');
-    download.textContent = 'Download opposite test: ' + opposite.label + ' (.hex)';
+    download.href = opposite.file.replace('.hex', '.bin');
+    download.download = 'FIRMWARE.BIN';
+    download.textContent = 'Download opposite test: ' + opposite.label + ' (.bin)';
     download.setAttribute('aria-label', 'Download opposite test firmware: ' + opposite.label);
   }
   document.querySelector('#flash-heading').textContent = selector.value === 'controller' ? 'Flash normal firmware over USB' : 'Flash test firmware over USB';
