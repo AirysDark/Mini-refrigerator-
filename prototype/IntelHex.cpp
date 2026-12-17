@@ -17,12 +17,13 @@ static bool readHexByte(const char *line, uint16_t index, uint8_t &value) {
   return true;
 }
 
-bool flashIntelHexFile(File &file) {
+static bool parseHexPass(File &file, bool writeFlash) {
   char line[HEX_LINE_MAX];
   uint32_t upperAddress = 0;
+  uint32_t lastDataEnd = 0;
   bool eofSeen = false;
   bool dataSeen = false;
-  flashWriterBegin();
+  if (writeFlash) flashWriterBegin();
 
   while (file.available()) {
     uint16_t length = 0;
@@ -35,7 +36,6 @@ bool flashIntelHexFile(File &file) {
     }
     if (length == 0) continue;
     line[length] = '\0';
-
     if (line[0] != ':' || length < 11 || ((length - 1) & 1U)) return false;
 
     uint8_t byteCount, addrHi, addrLo, recordType;
@@ -56,17 +56,24 @@ bool flashIntelHexFile(File &file) {
     }
     uint8_t checksumByte;
     if (!readHexByte(line, (uint16_t)(9 + byteCount * 2), checksumByte)) return false;
-    checksum = (uint8_t)(checksum + checksumByte);
-    if (checksum != 0) return false;
+    if ((uint8_t)(checksum + checksumByte) != 0) return false;
 
     if (recordType == 0x00) {
       const uint32_t absoluteAddress = upperAddress + recordAddress;
-      if ((absoluteAddress + byteCount) > BOOT_SECTION_START ||
-          (absoluteAddress + byteCount) > MCU_FLASH_BYTES) return false;
-      for (uint16_t i = 0; i < byteCount; ++i) {
-        if (!flashWriterWriteByte(absoluteAddress + i, data[i])) return false;
+      const uint32_t endAddress = absoluteAddress + byteCount;
+      if (endAddress > BOOT_SECTION_START || endAddress > MCU_FLASH_BYTES) return false;
+      // Require ordered data records. This prevents a later record from causing
+      // an already-written flash page to be erased and rewritten incompletely.
+      if (byteCount && dataSeen && absoluteAddress < lastDataEnd) return false;
+      if (byteCount) {
+        dataSeen = true;
+        lastDataEnd = endAddress;
       }
-      if (byteCount) dataSeen = true;
+      if (writeFlash) {
+        for (uint16_t i = 0; i < byteCount; ++i) {
+          if (!flashWriterWriteByte(absoluteAddress + i, data[i])) return false;
+        }
+      }
     } else if (recordType == 0x01) {
       if (byteCount != 0) return false;
       eofSeen = true;
@@ -78,12 +85,19 @@ bool flashIntelHexFile(File &file) {
       if (byteCount != 2) return false;
       upperAddress = ((uint32_t)data[0] << 8 | data[1]) << 16;
     } else if (recordType == 0x03 || recordType == 0x05) {
-      // Start-segment/start-linear-address records are metadata, not flash data.
       if (byteCount != 4) return false;
     } else {
       return false;
     }
   }
 
-  return eofSeen && dataSeen && flashWriterFinish();
+  if (!eofSeen || !dataSeen) return false;
+  return !writeFlash || flashWriterFinish();
+}
+
+bool flashIntelHexFile(File &file) {
+  // Validate the entire file before erasing any application flash pages.
+  if (!parseHexPass(file, false)) return false;
+  if (!file.seek(0)) return false;
+  return parseHexPass(file, true);
 }
