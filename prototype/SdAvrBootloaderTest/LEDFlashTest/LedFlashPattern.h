@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-// Start the onboard LED verification pattern.
+// Start the external LED verification pattern.
 void ledFlashPatternBegin();
 
 // Advance the pattern without blocking; call frequently from loop().
