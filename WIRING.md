@@ -13,7 +13,7 @@ This guide matches the firmware pin assignments. **Do not energize the circuit u
 | 5V | Logic/sensor supply only |
 | GND | Logic ground and common low-voltage supply reference |
 
-These assignments are unique; do not connect the tachometer to D9 or D10.
+These assignments are unique; do not connect the tachometer to D9 or D10. The controller's single source of truth is `firmware/MiniRefrigeratorController/pins.h` (declarations) and `pins.cpp` (definitions). The D11/MOSI, D12/MISO and D13/SCK SPI signals are used only by the separate ISP bootloader-installer sketch, not by the normal refrigerator controller.
 
 ## Wiring overview
 
