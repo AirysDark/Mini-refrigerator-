@@ -21,7 +21,7 @@ class HexToBinTests(unittest.TestCase):
             return parse_ihex(path)
 
     def test_pup1_header_and_crc_are_little_endian(self):
-        text = "\\n".join([
+        text = "\n".join([
             record(0, 0, bytes([0x0C, 0x94, 0x34, 0x12])),
             record(0, 1),
         ])
@@ -42,7 +42,7 @@ class HexToBinTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "input.hex"
             target = Path(directory) / "FIRMWARE.BIN"
-            source.write_text(record(4, 0, bytes([0x01, 0x02])) + "\\n" + record(0, 1), encoding="ascii")
+            source.write_text(record(4, 0, bytes([0x01, 0x02])) + "\n" + record(0, 1), encoding="ascii")
             with self.assertRaisesRegex(ValueError, "reset vector"):
                 build_pup1(source, target)
 
