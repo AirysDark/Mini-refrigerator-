@@ -70,7 +70,7 @@ int main() {
   assert(report.error == HexError::TrailingData);
 
   CaptureWriter outOfRange;
-  assert(!run(":01007000AAE5\n:00000001FF\n", 0x7000, report, outOfRange));
+  assert(!run(":01700000AAE5\n:00000001FF\n", 0x7000, report, outOfRange));
   assert(!outOfRange.begun);
   assert(report.error == HexError::AddressOutOfRange);
 
