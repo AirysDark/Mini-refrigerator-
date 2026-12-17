@@ -50,6 +50,14 @@ Use a known-good HEX for the exact ATmega328P board, keep power stable, and neve
 - `FlashWriter.h/.cpp` — AVR flash-page writes and verification.
 - `SdFirmware.h/.cpp` — card initialization and firmware file handling.
 
-## Build status
+## Library and test status
 
-The normal project workflow compiles the refrigerator application for `arduino:avr:uno`; it does **not** link this source into the boot section. A dedicated bootloader build and hardware validation remain outstanding.
+The Arduino library package is now under `SdAvrBootloader/` with a public API, separate Intel HEX parser, SD/AVR adapter, example, and host-native tests. Run the parser tests from the repository root with:
+
+```sh
+sh prototype/SdAvrBootloader/test/native/run-tests.sh
+```
+
+The native tests exercise valid HEX, checksum rejection before writes, missing EOF, trailing records, address bounds, out-of-order data, line limits, and writer failures. GitHub Actions runs these host tests on changes to this prototype branch. These tests do **not** validate AVR self-programming or prove the updater fits in the boot section.
+
+The root-level source files in this directory are the earlier design sketch; the library package is the newer modular implementation. The normal refrigerator workflow compiles only the application for `arduino:avr:uno`; it does **not** link the library into the boot section. A dedicated bootloader build/link configuration, size report, fuse/lock planning, and hardware validation remain outstanding.
