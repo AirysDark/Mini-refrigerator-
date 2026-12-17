@@ -2,7 +2,7 @@
   SD-card and firmware-update verification sketch for Arduino Uno / ATmega328P.
 
   Startup checks the SD card reader and /FIRMWARE.HEX, reports details over
-  USB serial at 115200 baud, then runs the LED pattern:
+  USB serial at 115200 baud, then flashes only the external LED:
     - 20 rapid flashes
     - then slow flashes forever
 
@@ -14,8 +14,12 @@
     SD VCC  -> module's supported supply voltage (check its specifications)
     SD GND  -> GND
 
+  External LED:
+    3.3 V -> series resistor -> LED anode (+)
+    LED cathode (-) -> D6
+
   D10 must remain configured as OUTPUT for Uno SPI master mode. The SD check
-  finishes before the LED pattern starts because D13 is also the SPI clock.
+  finishes before the external LED pattern starts because D13 is also SPI SCK.
 */
 #include "SdCardDiagnostics.h"
 #include "LedFlashPattern.h"
