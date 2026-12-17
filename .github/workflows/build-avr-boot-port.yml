@@ -5,11 +5,13 @@ on:
     branches: [main, prototype-bin-updater, prototype-bin-updater-hardening]
     paths:
       - "prototype/avr_boot_port/**"
+      - "firmware/**"
       - ".github/workflows/build-avr-boot-port.yml"
   pull_request:
     branches: [main]
     paths:
       - "prototype/avr_boot_port/**"
+      - "firmware/**"
       - ".github/workflows/build-avr-boot-port.yml"
   workflow_dispatch:
 
@@ -26,17 +28,39 @@ jobs:
         run: make -C prototype/avr_boot_port
       - name: Verify boot HEX address range
         run: python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex
+      - name: Test application HEX-to-BIN converter
+        run: python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v
+      - name: Set up Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+      - name: Install Arduino AVR core
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+      - name: Build application and package SD firmware image
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir="build/sd-update"
+          mkdir -p "$build_dir"
+          arduino-cli compile --fqbn arduino:avr:uno --output-dir "$build_dir" firmware/MiniRefrigeratorController
+          hex_file="$(find "$build_dir" -maxdepth 1 -type f -name '*.hex' -print -quit)"
+          test -n "$hex_file"
+          python3 prototype/avr_boot_port/hex_to_bin.py "$hex_file" "$build_dir/FIRMWARE.BIN"
+          cp "$hex_file" "$build_dir/MiniRefrigeratorController.hex"
       - name: Report toolchain and image size
         run: |
           avr-gcc --version
           avr-size --mcu=atmega328p prototype/avr_boot_port/avr_boot_atmega328p.elf
           avr-objdump -h prototype/avr_boot_port/avr_boot_atmega328p.elf
-      - name: Upload baseline build artifacts
+          stat -c 'Application BIN bytes: %s' build/sd-update/FIRMWARE.BIN
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: avr-boot-atmega328p-baseline
+          name: refrigerator-sd-update-build
           path: |
             prototype/avr_boot_port/avr_boot_atmega328p.elf
             prototype/avr_boot_port/avr_boot_atmega328p.hex
             prototype/avr_boot_port/avr_boot_atmega328p.map
             prototype/avr_boot_port/upstream/*.lst
+            build/sd-update/FIRMWARE.BIN
+            build/sd-update/MiniRefrigeratorController.hex
