@@ -49,8 +49,16 @@ jobs:
           test -n "$hex_file"
           python3 prototype/SdAvrBootloader/bootloader/avr_boot_port/hex_to_bin.py "$hex_file" "$build_dir/FIRMWARE.BIN"
           cp "$hex_file" "$build_dir/MiniRefrigeratorController.hex"
+      - name: Install SD library dependency
+        run: arduino-cli lib install SD
+      - name: Install generated SdAvrBootloader library
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/Arduino/libraries"
+          rm -rf "$HOME/Arduino/libraries/SdAvrBootloader"
+          cp -R prototype/SdAvrBootloader "$HOME/Arduino/libraries/SdAvrBootloader"
       - name: Compile ISP installer example
-        run: arduino-cli compile --fqbn arduino:avr:uno --libraries prototype prototype/SdAvrBootloader/examples/InstallSdBootloader
+        run: arduino-cli compile --fqbn arduino:avr:uno --warnings all --library "$HOME/Arduino/libraries/SdAvrBootloader" prototype/SdAvrBootloader/examples/InstallSdBootloader
       - name: Package Arduino library ZIP
         run: |
           set -euo pipefail
@@ -58,10 +66,19 @@ jobs:
           rm -f Library/SdAvrBootloader.zip
           (cd prototype && zip -r ../Library/SdAvrBootloader.zip SdAvrBootloader)
           unzip -l Library/SdAvrBootloader.zip
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/library.properties'
+          unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/src/SdAvrBootloader.h'
           unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/src/EmbeddedBootloader.h'
           unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/extras/hex_to_bin.py'
           unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/extras/embed_bootloader.py'
           unzip -l Library/SdAvrBootloader.zip | grep -q 'SdAvrBootloader/examples/InstallSdBootloader/InstallSdBootloader.ino'
+      - name: Upload rebuilt SdAvrBootloader library ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: SdAvrBootloader-library
+          path: Library/SdAvrBootloader.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Report toolchain and image size
         run: |
           avr-gcc --version
