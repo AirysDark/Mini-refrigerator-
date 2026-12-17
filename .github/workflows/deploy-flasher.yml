@@ -8,6 +8,10 @@ on:
       - "docs/**"
       - ".github/workflows/deploy-flasher.yml"
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Build fast LED prototype firmware", "Build slow LED prototype firmware"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -20,6 +24,7 @@ concurrency:
 
 jobs:
   build-and-deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
