@@ -4,7 +4,7 @@ Arduino Uno-compatible firmware for the mini-fridge airflow arrangement. It uses
 
 ## Current hardware arrangement
 
-- **Temperature sensor:** 10 kΩ NTC thermistor, assumed B=3950, on A0 through a 10 kΩ divider resistor.
+- **Temperature sensor:** glass-encapsulated NTC thermistor recovered from a water cooler, connected to A0 through a 10 kΩ fixed-resistor divider. The sensor's nominal resistance and beta value have not yet been verified; firmware currently assumes 10 kΩ and B=3950, so measure/identify the sensor before relying on displayed temperatures.
 - **12 V CPU fan:** 3-wire fan mounted underneath the unit. Red receives fused +12 V directly and continuously. Its black/ground lead is PWM-switched by an external, suitable MOSFET circuit controlled from D9. Yellow tach can be read on D2 if its output type is verified.
 - **5 V turbo fan:** mounted inside the unit at the back, exhausting through a tube/duct that exits the back. It receives regulated +5 V through a separate P-channel high-side switch controlled by D10 through a BC547 driver, only if the exact MOSFET and transistor pinouts/rating are verified.
 - **Main heatsink exhaust fan and fridge-top exhaust fan:** remain independently powered and always on.
@@ -24,7 +24,7 @@ The fans have separate control outputs. Arduino GPIO pins are control signals on
 
 ## Temperature and control behaviour
 
-- Temperature is sampled about once per second and converted to Celsius using the configured 10 kΩ B3950 NTC equation.
+- Temperature is sampled about once per second and converted to Celsius using the configured 10 kΩ B3950 NTC equation. These values are assumptions until the recovered glass-encapsulated sensor is measured or identified.
 - CPU fan starts at **5 °C**, stops at or below **4 °C**, and ramps from its configured minimum running duty to full speed by **9 °C**.
 - Turbo fan turns on at **9 °C** and remains on until temperature reaches **7 °C or lower** (hysteresis).
 - The previous 20-second startup/rapid-rise turbo boost is retained.
