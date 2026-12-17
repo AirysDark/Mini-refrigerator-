@@ -74,3 +74,11 @@ python3 -m unittest discover -s prototype/SdAvrBootloader/bootloader/avr_boot_po
 ```
 
 This is a packaging and source-layout consolidation, not hardware certification. Do not flash the prototype until the workflow passes and boot-section layout, fuses, power-interruption behavior, and recovery on a spare MCU have been validated.
+
+## Embedded bootloader and ISP provisioning
+
+The AVR-GCC workflow builds the bootloader HEX, validates its placement, and runs `prototype/avr_boot_port/embed_bootloader.py` to generate `src/EmbeddedBootloader.h`. The generated PROGMEM image spans byte address `0x7000` through the highest populated HEX address, fills gaps with `0xFF`, and records IEEE CRC-32. The library package includes `extras/hex_to_bin.py` for PUP1 application images and `extras/embed_bootloader.py` for regenerating the header. CI rebuilds `Library/SdAvrBootloader.zip` from this directory.
+
+The `examples/InstallSdBootloader` sketch is a standalone ISP-over-SPI provisioning aid for a **spare** ATmega328P. It checks the signature before destructive action, requires typing `FLASH` at 115200 baud, erases the chip, writes and verifies fuses, programs 128-byte pages beginning at byte address `0x7000`, and reads back every image byte. Disconnect D9 and D10 from fan MOSFETs during wiring.
+
+Embedding the bootloader into the Arduino library package simplifies ISP provisioning on a spare chip, but **does not replace physical hardware validation** of boot-section size, linker placement, fuses, clock source, SPI timing, power integrity, and ISP recovery. Do not flash the refrigerator controller until these are verified on a spare chip with recovery equipment available. CI compilation does not certify hardware safety.
