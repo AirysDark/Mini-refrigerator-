@@ -8,7 +8,7 @@ The GitHub Actions workflow .github/workflows/build-avr-boot-port.yml compiles t
 
 Commands: make -C prototype/avr_boot_port; python3 prototype/avr_boot_port/check_boot_image.py prototype/avr_boot_port/avr_boot_atmega328p.hex; python3 -m unittest discover -s prototype/avr_boot_port -p 'test_hex_to_bin.py' -v. Convert an application image with python3 prototype/avr_boot_port/hex_to_bin.py input.hex FIRMWARE.BIN; the output contains a 12-byte PUP1 header and CRC-32.
 
-Provisional build assumptions: ATmega328P, 16 MHz, boot start byte address 0x7000, SD CS on PORTD bit 4 (Arduino D4), diagnostics disabled. The size-reduction branch tests FAT32-only Petit FatFs configuration; format the updater SD card as FAT32 if this configuration is retained. These are not confirmed physical board settings. The ELF/map and HEX range must agree with the actual fuses and MCU before installation.
+Provisional build assumptions: ATmega328P, 16 MHz, boot start byte address 0x7000, SD CS on PORTD bit 4 (Arduino D4), diagnostics disabled. The size-reduction branch disables FAT12 while retaining FAT16 and FAT32. It also avoids `pf_lseek()` by reopening `FIRMWARE.BIN` and reading past the 12-byte header before the programming pass. These are not confirmed physical board settings. The ELF/map and HEX range must agree with the actual fuses and MCU before installation.
 
 Historical raw-BIN builds measured 3,644 and 3,698 bytes before PUP1 CRC and seek support. The current PUP1 build must be measured by CI; it has not yet been confirmed to fit.
 
@@ -23,7 +23,7 @@ These are initial safeguards, not a complete secure updater. The D10 software se
 
 ## Image format
 
-The isolated prototype now uses a root-level PUP1-wrapped `FIRMWARE.BIN`: bytes 0-3 are ASCII `PUP1`, bytes 4-7 are the payload length as little-endian uint32, bytes 8-11 are the standard IEEE CRC-32 as little-endian uint32, followed by the contiguous application payload. The `hex_to_bin.py` packer validates Intel HEX record checksums and EOF, requires the reset vector at address zero, rejects data outside 0x0000-0x6FFF, fills sparse address gaps with 0xFF, and computes the CRC over the payload only. The bootloader validates the complete payload CRC before the first Flash erase, seeks back to byte 12, then programs and compares each changed page against Flash read-back. These safeguards still require a successful AVR-GCC build and bench validation before hardware use.
+The isolated prototype now uses a root-level PUP1-wrapped `FIRMWARE.BIN`: bytes 0-3 are ASCII `PUP1`, bytes 4-7 are the payload length as little-endian uint32, bytes 8-11 are the standard IEEE CRC-32 as little-endian uint32, followed by the contiguous application payload. The `hex_to_bin.py` packer validates Intel HEX record checksums and EOF, requires the reset vector at address zero, rejects data outside 0x0000-0x6FFF, fills sparse address gaps with 0xFF, and computes the CRC over the payload only. The bootloader validates the complete payload CRC before the first Flash erase, seeks back to byte 12, then reopens the file, reads past the 12-byte header, and programs and compares each changed page against Flash read-back. These safeguards still require a successful AVR-GCC build and bench validation before hardware use.
 
 ## Pin map known from the application README
 
