@@ -6,7 +6,10 @@
 namespace {
 bool ledIsOn = false;
 bool slowMode = false;
+bool errorMode = false;
+bool errorPause = false;
 uint8_t completedRapidFlashes = 0;
+uint8_t completedErrorFlashes = 0;
 unsigned long lastTransitionMs = 0;
 
 void setExternalLed(bool on) {
@@ -25,17 +28,46 @@ void setExternalLed(bool on) {
 }
 }
 
-void ledFlashPatternBegin() {
+void ledFlashPatternBegin(bool firmwareValid) {
   setExternalLed(false);
   ledIsOn = false;
   slowMode = false;
+  errorMode = !firmwareValid;
+  errorPause = false;
   completedRapidFlashes = 0;
+  completedErrorFlashes = 0;
   lastTransitionMs = millis();
 }
 
 void ledFlashPatternUpdate() {
   const LedFlashConfig& config = ledFlashConfig();
   const unsigned long now = millis();
+
+  // Missing card/file or invalid PUP1 structure: three short flashes, then
+  // a long pause, repeated forever. This remains non-blocking.
+  if (errorMode) {
+    if (errorPause) {
+      if (now - lastTransitionMs < 1500UL) return;
+      lastTransitionMs = now;
+      errorPause = false;
+      completedErrorFlashes = 0;
+      ledIsOn = true;
+      setExternalLed(true);
+      return;
+    }
+    if (now - lastTransitionMs < 200UL) return;
+    lastTransitionMs = now;
+    ledIsOn = !ledIsOn;
+    setExternalLed(ledIsOn);
+    if (!ledIsOn) {
+      ++completedErrorFlashes;
+      if (completedErrorFlashes >= 3) {
+        errorPause = true;
+        lastTransitionMs = now;
+      }
+    }
+    return;
+  }
   const unsigned long halfPeriodMs =
       slowMode ? config.slowHalfPeriodMs : config.rapidHalfPeriodMs;
 
