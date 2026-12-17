@@ -38,6 +38,9 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install arduino:avr
 
+      - name: Install SD library
+        run: arduino-cli lib install SD
+
       - name: Run Intel HEX parser unit tests
         run: sh prototype/SdAvrBootloader/test/native/run-tests.sh
 
