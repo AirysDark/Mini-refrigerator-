@@ -78,7 +78,7 @@ try {
   if (!('serial' in navigator)) {
     status('This browser does not provide Web Serial. Use desktop Chrome or Edge.');
   } else {
-    flasherModule = await import('https://esm.sh/webserial-flasher');
+    flasherModule = await import('https://esm.sh/gh/vielang/webserial-flasher@main?bundle');
     choosePortButton.disabled = false;
     status('Ready. Connect the board by USB, then choose its serial port.');
   }
@@ -90,6 +90,9 @@ choosePortButton.addEventListener('click', async () => {
   try {
     if (!flasherModule) throw new Error('Flasher library is not ready.');
     transport = new flasherModule.WebSerialTransport();
+    if (typeof transport.requestPort !== 'function') {
+      throw new Error('The flasher library loaded without its serial-port picker. Reload the page; if this repeats, report the library API mismatch.');
+    }
     await transport.requestPort();
     selectedPort = true;
     portInfo.textContent = 'Serial port selected. You can now flash the firmware.';
