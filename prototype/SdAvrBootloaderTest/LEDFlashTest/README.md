@@ -29,7 +29,7 @@ The external LED is controlled by **D6**, powered from 3.3 V:
 
 Use a series resistor. The code drives D6 LOW to turn the LED on and switches D6 to high-impedance INPUT to turn it off, avoiding driving the 5 V Uno output HIGH against the 3.3 V supply. The LED anode is usually the longer leg; the cathode is usually the shorter leg or the side next to the flat edge of the LED body.
 
-D10 must be OUTPUT for the Uno's hardware SPI peripheral to remain in master mode. D10 is not the SD chip-select pin; CS is D4. The SD diagnostics run before the external LED pattern begins.
+D10 must be OUTPUT for the Uno's hardware SPI peripheral to remain in master mode. D10 is not the SD chip-select pin; CS is D4. D10 also controls the refrigerator's active-high turbo-fan MOSFET, so disconnect D10 from the fan driver during diagnostic bench tests. The SD diagnostics run before the external LED pattern begins.
 
 ## Change the LED pattern
 
@@ -44,7 +44,7 @@ The default is 20 rapid flashes at 100 ms per half-cycle, then 1000 ms per half-
 
 ## Serial diagnostics
 
-Open Serial Monitor at **115200 baud**. At startup, the sketch attempts to initialize the SD card and open `/FIRMWARE.HEX` from the card's root directory. It reports card status, file presence, and file size. Then the external LED flashes rapidly 20 times and slowly forever.
+Open Serial Monitor at **115200 baud**. At startup, the sketch attempts to initialize the SD card and open `/FIRMWARE.BIN` from the card's root directory. It reports card status and checks the 12-byte PUP1 header, payload length, and exact container size. The bootloader additionally validates CRC-32 before erasing Flash. Then the external LED flashes rapidly 20 times and slowly forever.
 
 ## Source files
 
@@ -54,4 +54,4 @@ Open Serial Monitor at **115200 baud**. At startup, the sketch attempts to initi
 - `SdCardDiagnostics.h/.cpp`: SD card and firmware-file checks.
 - `LedFlashPattern.h/.cpp`: non-blocking external LED pattern.
 
-This is a **reader diagnostic sketch**, not a bootloader. It checks whether the SD card and `/FIRMWARE.HEX` can be read; it does not program flash. The experimental bootloader still needs a verified boot-section build and physical hardware testing before it can safely update an Uno.
+This is a **reader diagnostic sketch**, not a bootloader. It checks whether the SD card contains a structurally valid PUP1 `/FIRMWARE.BIN`; it does not verify CRC-32 or program Flash. The experimental bootloader must be built, fuse-verified, and tested on a spare MCU before use. The experimental bootloader still needs a verified boot-section build and physical hardware testing before it can safely update an Uno.
